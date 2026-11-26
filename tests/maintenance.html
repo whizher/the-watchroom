@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Watchroom maintenance checks</title>
+<h1>Watchroom maintenance checks</h1><p id="result" role="status">Running</p><pre id="log"></pre>
+<script type="module">
+const log = document.querySelector('#log');
+const output = message => log.textContent += message + '\n';
+const check = (condition, label) => { if (!condition) throw Error(label); };
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = async predicate => {
+ for (let i=0; i<120; i++) { if (predicate()) return; await new Promise(r=>setTimeout(r,20)); }
+ throw Error('Timed out waiting for the app');
+};
+async function run() {
+ if (!['127.0.0.1','localhost'].includes(location.hostname)) throw Error('Use a loopback preview');
+ const params = new URLSearchParams(location.search);
+ const width = Number(params.get('width') || 360);
+ const baseline = params.get('baseline') === '1';
+ check([320,360,390,1366].includes(width), 'Unsupported width');
+ const frame = document.createElement('iframe');
+ check('credentialless' in frame, 'Ephemeral storage unsupported');
+ frame.credentialless = true;
+ frame.title = 'Disposable tracker';
+ frame.style.cssText = 'border:0;height:740px;width:'+width+'px';
+ frame.src = params.get('motion')==='fixture' ? './reduced-motion.html' : '../index.html';
+ document.body.append(frame);
+ const doc = () => frame.contentDocument;
+ const win = () => frame.contentWindow;
+ const el = selector => doc().querySelector(selector);
+ const items = selector => [...doc().querySelectorAll(selector)];
+ const raw = () => win().localStorage.getItem('mcu-watch-tracker:v1');
+ const saved = () => JSON.parse(raw());
+ const click = selector => { const control=el(selector); check(control && !control.disabled,selector); control.click(); };
+ const nav = view => click((width<=700?'.mobile-nav':'.sidebar')+' [data-action="nav"][data-value="'+view+'"]');
+ const change = (selector, value) => {
+  const control = el(selector); control.value=value;
+  control.dispatchEvent(new (win().Event)('change',{bubbles:true}));
+ };
+ const reload = async () => {
+  await new Promise(resolve => {frame.addEventListener('load',resolve,{once:true});win().location.reload();});
+  await settle(()=>el('.stat'));
+ };
+ const fit = () => {
+  check(win().innerWidth===width && doc().documentElement.scrollWidth<=width, 'Horizontal overflow at '+width);
+  const dialog=el('.dialog');if(dialog)check(dialog.scrollWidth<=dialog.clientWidth+1,'Dialog overflows horizontally');
+ };
+ const inspectControls = () => {
+  const dialog=el('.dialog');
+  check(doc().getElementById(dialog.getAttribute('aria-labelledby'))?.textContent.trim(),'Unnamed dialog');
+  for(const control of dialog.querySelectorAll('button,select')){
+   if(!control.getClientRects().length)continue;
+   check((control.getAttribute('aria-label')||control.textContent).trim(),'Unnamed control');
+   const rect=control.getBoundingClientRect();check(rect.width>=24&&rect.height>=24,'Small dialog control');
+  }
+ };
+ await settle(()=>el('.stat'));
+ check(win().credentialless === true && raw() === null,'Need empty isolated storage');
+ check(el('.stat strong').textContent==='0','Fresh progress');
+ fit();
+ output('Fresh storage, zero watched, viewport '+width);
+ if (params.has('motion')) {
+  const preference=win().matchMedia('(prefers-reduced-motion: reduce)');
+  output('Browser reports reduced motion: '+preference.matches);
+  if (!preference.matches) {
+   document.querySelector('#result').textContent='Waiting for browser reduced-motion emulation';
+   await new Promise(resolve=>preference.addEventListener('change',resolve,{once:true}));
+  }
+  check(preference.matches,'Set the browser preference to reduce');
+  nav('dashboard');click('[data-action=open][data-id=daredevil]');
+  check(win().getComputedStyle(el('.dialog')).animationName==='none','Dialog entrance animation');
+  click('[data-action=episode-toggle]');
+  check(win().getComputedStyle(el('.state-symbol')).animationName==='none','Status animation');
+  check(win().getComputedStyle(el('.progress-fill')).transitionDuration==='0s','Meter transition');
+  check(saved().progress['daredevil:s1:e1'].status==='watched'&&el('.dialog [role=status]').textContent.includes('Watched'),'Feedback and saving');
+  const panel=el('.overlay');click('[data-action=close]');check(!panel.isConnected,'Reduced-motion close delayed');
+  nav('data');click('[data-setting=light]');check(win().getComputedStyle(doc().body).transitionDuration==='0s','Theme animation');
+  fit();await reload();check(raw()&&doc().documentElement.dataset.theme==='light','Reduced-motion reload');
+  output((params.get('motion')==='fixture'?'Controlled CSS/JS branch':'Browser preference')+' suppressed motion. Episode feedback, immediate persistence and theme reload passed.');
+  document.querySelector('#result').textContent='PASS';return;
+ }
+ if(params.has('manual')){document.querySelector('#result').textContent='Ready for keyboard';return;}
+ if(params.has('upgrade')) {
+  const visit = async path => {
+   await new Promise(resolve=>{frame.addEventListener('load',resolve,{once:true});frame.src=path;});
+   await settle(()=>el('.stat'));
+  };
+  await visit('../../base/index.html');
+  check(raw()===null,'Old session was not empty');
+  click('[data-action=open][data-id=daredevil]');
+  toggleThroughBaseline();
+  function toggleThroughBaseline() {
+   click('[data-action=episode-toggle][data-id="daredevil:s1:e3"]');
+   click('[data-action=favorite]');
+   click('[data-action=close]');
+  }
+  nav('data');click('[data-setting=light]');click('[data-setting=spoilers]');
+  const history=raw();
+  check(saved().progress['daredevil:s1:e3'].updatedAt && saved().settings.spoilers && saved().settings.theme==='light','v0.1.2 fixture');
+  await visit('../index.html');
+  check(raw()===history&&doc().documentElement.dataset.theme==='light','v0.1.2 bytes on candidate startup');
+  click('[data-action=open][data-id=daredevil]');
+  check(el('.dialog').textContent.includes('after her apparent death')&&el('[data-action=favorite]').textContent.includes('Remove'),'Old spoiler and favorite preferences');
+  click('[data-action=close]');
+  output('v0.1.2 generated a real synthetic browser save; candidate preserved its exact bytes, timestamp, favorites and preferences');
+  document.querySelector('#result').textContent='PASS';return;
+ }
+ const errors=[];
+ win().addEventListener('error',e=>errors.push(e.message));
+ const openTitle = id => { nav('library');click('.card[data-id="'+id+'"]'); };
+ const toggle = id => click('[data-action="episode-toggle"][data-id="'+id+'"]');
+ for (const [id,count] of [['daredevil',39],['agents-of-shield',136]]) {
+  openTitle(id);
+  check(items('.ep-button').length===count,'Episode count');
+  click('[data-action="detail-toggle"]');
+  check(items('.episode-editor select').length===count,'Expanded select count');
+  inspectControls();fit();
+  el('.dialog').scrollTop=el('.dialog').scrollHeight;
+  check(el('.dialog').scrollTop>0 && el('[data-action=detail-toggle]').getBoundingClientRect().top < 740,'Scroll to episode editor end');
+  const unit = id+':s1:e1';
+  const btn = '[data-action="episode-toggle"][data-id="'+unit+'"]';
+  const values=[]; let replaced=0; let scrollShift=0;
+  for (let i=0;i<16;i++) {
+   const panel=el('.dialog'); el(btn).focus({preventScroll:true});
+   const offset=panel.scrollTop;
+   const start=performance.now();
+   toggle(unit);
+   el('.dialog').getBoundingClientRect();
+   values.push(performance.now()-start);
+   replaced+=Number(!panel.isConnected);
+   scrollShift=Math.max(scrollShift,Math.abs(el('.dialog').scrollTop-offset));
+   check((saved().progress[unit]?.status||'unknown')===(i%2?'unknown':'watched'),'Immediate write');
+   check(doc().activeElement===el(btn),'Episode focus');
+  }
+  values.sort((a,b)=>a-b);
+  output(id+' ('+count+' expanded), 16 toggles: median '+values[8].toFixed(2)+' ms, max '+values.at(-1).toFixed(2)+' ms; replaced panels '+replaced+'; largest scroll shift '+scrollShift+' CSS px.');
+  if (!baseline) check(replaced===0 && scrollShift===0,'Episode panel stability');
+  if (!baseline) check(el('.dialog [role=status]')?.textContent.includes('Unknown'),'Episode live status');
+  fit();
+  click('[data-action="close"]');
+ }
+ if(baseline){ document.querySelector('#result').textContent='PASS';return; }
+ for(let i=0;i<6;i++){
+  nav('routes');nav('dashboard');click('[data-action=open][data-id=daredevil]');click('[data-action=close]');
+ }
+ check(!el('#app .overlay') && !doc().body.style.overflow,'Rapid close leaves view interactive');
+ nav('library');
+ const search = el('#library-search');search.value='daredevil';search.dispatchEvent(new (win().Event)('input',{bubbles:true}));
+ check(items('.card').length===2,'Library search');
+ change('[data-filter=kind]','movie'); check(!el('.card'),'Empty filter');
+ change('[data-filter=kind]','series');change('[data-filter=sort]','latest');
+ check(el('.card').dataset.id==='daredevil-born-again','Newer first');
+ click('.card[data-id="daredevil"]');toggle('daredevil:s1:e2');click('[data-action="favorite"]');
+ check(!el('.dialog').textContent.includes('after her apparent death'),'Spoiler remains hidden');
+ click('[data-action="season-watched"][data-season="2"]');
+ check(el('.dialog [role=meter]').getAttribute('aria-valuenow')==='14','Series aggregate');
+ click('[data-action="close"]');nav('routes');
+ check(items('.route-tab').length===8,'Eight routes');
+ for(const route of ['defenders','release','my-list']) {
+  click('[data-action="route"][data-value="'+route+'"]');
+  const step=items('.route-step').find(x=>x.textContent.includes('Daredevil · Season 1'));
+  check(step?.textContent.includes('1/13 watched'),'Shared episode '+route);
+ }
+ for(const route of items('.route-tab').map(n=>n.dataset.value))click('[data-action="route"][data-value="'+route+'"]');
+ fit();await reload();check(saved().progress['daredevil:s1:e2'].status==='watched','Reload');
+ output('Search, sort, filters, all eight routes, favorites, season totals, spoiler shield and reload passed');
+ nav('data');
+ const file = (value) => {
+  const dt=new (win().DataTransfer)();
+  dt.items.add(new (win().File)([typeof value==='string'?value:JSON.stringify(value)],'synthetic.json',{type:'application/json'}));
+  el('#import-file').files=dt.files;
+ };
+ let decision=true, dialogs=0;
+ win().confirm=()=>{dialogs++;return decision;};
+ const restore = async (value,merge=false,accept=true) => {
+  file(value);el('#merge-backup').checked=merge;decision=accept;
+  const old=dialogs;click('[data-action=import]');await settle(()=>dialogs>old);
+ };
+ const record={status:'paused',updatedAt:'2020-01-02T03:04:05.000Z'};
+ const v1={schemaVersion:1,progress:{'iron-man':record,thor:{status:'watched'}},favorites:['iron-man'],settings:{theme:'light',spoilers:false}};
+ for(const version of ['v010','v011']){
+  const response=await fetch('./fixtures/'+version+'-synthetic.json');
+  check(response.ok,'Missing archive-produced fixture');
+  const historic=await response.json();await restore(historic);
+  check(JSON.stringify(saved().progress)===JSON.stringify(historic.progress),'Historical progress fields');
+  check(JSON.stringify(saved().favorites)===JSON.stringify(historic.favorites)&&JSON.stringify(saved().settings)===JSON.stringify(historic.settings),'Historical preferences');
+  if(version==='v010')check(Object.keys(saved().progress).length===26,'26-episode restoration');
+ }
+ output('Both historical v1 exporter fixtures restored, including all 26 synthetic episode records');
+ const beforeCancel=raw();
+ await restore(v1,false,false);check(raw()===beforeCancel,'Cancel keeps bytes');
+ await restore(v1);check(JSON.stringify(saved().progress)===JSON.stringify(v1.progress),'Replace preserves records and timestamps');
+ check(saved().favorites.join()==='iron-man'&&saved().settings.theme==='light','Replace preferences');
+ await reload();check(doc().documentElement.dataset.theme==='light'&&saved().progress.thor.status==='watched','Replace survives reload');
+ fit();openTitle('x-men-97');
+ check(items('.ep-button').length===19,'Released X-Men episode count');
+ click('details summary');change('select[data-id="x-men-97:s2:e10"]','paused');
+ click('[data-action="season-watched"][data-season="2"]');
+ check(saved().progress['x-men-97:s2:e10'].status==='paused' && el('[data-series-summary]').textContent.includes('9/19'),'Archived slot kept apart');
+ inspectControls();fit();
+ click('[data-action=close]');
+ nav('data');win().confirm=()=>{dialogs++;return decision;};
+ await restore({schemaVersion:1,progress:{'iron-man':{status:'watching'},'daredevil:s3:e1':{status:'paused'}},favorites:['daredevil'],settings:{theme:'dark',spoilers:true}},true);
+ check(saved().progress['iron-man'].status==='watching'&&saved().progress.thor.status==='watched'&&saved().progress['daredevil:s3:e1'].status==='paused','Conflicts and unrelated records');
+ check(saved().favorites.join()==='iron-man,daredevil'&&saved().settings.theme==='light'&&!saved().settings.spoilers,'Merge favorites and preferences');
+ const merged=raw();
+ for(const invalid of ['{',{schemaVersion:2,progress:{}},{schemaVersion:1,progress:{thor:{status:'oops'}}},{schemaVersion:1,progress:{bogus:{status:'watched'}}},{schemaVersion:1},{schemaVersion:1,progress:{},settings:{theme:9}},{schemaVersion:1,progress:{},favorites:'broken'}]){
+  const old=dialogs;file(invalid);click('[data-action=import]');
+  await settle(()=>el('.toast')?.textContent.includes('Import rejected'));
+  await tick();check(raw()===merged&&dialogs===old,'Rejected input changed state');el('.toast')?.remove();
+ }
+ let blob;const create=win().URL.createObjectURL.bind(win().URL);
+ win().URL.createObjectURL=b=>{blob=b;return create(b);};
+ click('[data-action=export]');const exported=JSON.parse(await blob.text());
+ check(exported.schemaVersion===1&&JSON.stringify(exported.progress)===JSON.stringify(saved().progress),'Export v1');
+ check(JSON.stringify(exported.favorites)===JSON.stringify(saved().favorites)&&exported.settings.theme==='light','Export preferences');
+ output('Export Blob, replacement, merge, conflicts, invalid files, cancel and reload passed');
+ const validRaw=JSON.stringify({...saved(),legacyTestField:true},null,2);
+ win().localStorage.setItem('mcu-watch-tracker:v1',validRaw);
+ await reload();check(raw()===validRaw,'Readable save rewritten on load');
+ win().localStorage.setItem('mcu-watch-tracker:v1','synthetic broken bytes');
+ await reload();check(el('[role=alert]'),'Damaged storage warning');
+ nav('data');click('[data-setting=light]');check(raw()==='synthetic broken bytes','Damaged data overwritten');
+ check(!errors.length,'App error: '+errors.join(','));
+ const unreadable=JSON.stringify({schemaVersion:1,progress:{},favorites:[],settings:{theme:7}});
+ win().localStorage.setItem('mcu-watch-tracker:v1',unreadable);await reload();check(el('[role=alert]'),'Damaged preference warning');
+ nav('data');click('[data-setting=light]');check(raw()===unreadable,'Corrupt preferences overwritten');
+ win().localStorage.setItem('mcu-watch-tracker:v1',validRaw);await reload();
+ const otherTab=JSON.stringify({...JSON.parse(validRaw),concurrentTab:'regression'});win().localStorage.setItem('mcu-watch-tracker:v1',otherTab);
+ nav('data');click('[data-setting=light]');check(raw()===otherTab&&el('.toast')?.textContent.includes('another tab'),'Changed storage overwritten');
+ output('Existing bytes, concurrent writes and unreadable-storage write protection passed');
+ document.querySelector('#result').textContent='PASS';
+}
+run().catch(error=>{document.querySelector('#result').textContent='FAIL';output(error.stack||error.message);});
+</script></html>

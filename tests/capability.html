@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watchroom capability fixture</title>
+<div id="app"></div><div id="announcements" role="status" class="visually-hidden" aria-atomic="true"></div>
+<script type="module">
+if(!window.credentialless||!['localhost','127.0.0.1'].includes(location.hostname))throw Error('Isolated loopback frame required');
+const p=new URLSearchParams(location.search),entry=new URL(p.get('app')||'../index.html',location.href);
+if(entry.origin!==location.origin)throw Error('Expected a same-origin app');
+const base=new URL('.',entry).href;
+if(p.get('mode')==='no-locks')Object.defineProperty(navigator,'locks',{value:undefined});
+const css=document.createElement('link');css.rel='stylesheet';css.href=base+'styles.css';const ready=new Promise(r=>css.onload=r);document.head.append(css);await ready;
+if(p.get('mode')==='motion'){
+ const match=window.matchMedia.bind(window);
+ window.matchMedia=q=>q.includes('prefers-reduced-motion')?match(q.includes('no-preference')?'not all':'all'):match(q);
+ for(const r of css.sheet.cssRules)if(r.type===CSSRule.MEDIA_RULE&&r.conditionText.includes('prefers-reduced-motion'))r.media.mediaText=r.conditionText.includes('no-preference')?'not all':'all';
+}
+await import(base+'src/app.js');
+</script></html>

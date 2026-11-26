@@ -1,0 +1,21 @@
+{
+  "productVersion": "0.2.0",
+  "sitesVersion": 6,
+  "sourceCommit": "d4394f250c3c1b721c3f56c2684296c7488e636b",
+  "sha256": {
+    "index.html": "d71108df36c971ad3bc080bfe5118b9c14203fe8aeb839490e31b4eef6904daf",
+    "src/app.js": "13fe0cf5025f06f00de61d6ca304e66a3bc5fbd75a9a7a104b68ba993c5ccab7",
+    "src/catalog.js": "820e7110cae3e40862fd912204ca96a7d157684ff4f3b6f3fb1cf2c6e6ed6d4a",
+    "src/compatibility.js": "6ff0e72e1e88861c38fd53dd484fee85e8700dcf58a88c0c3c8a3a50161745c6",
+    "src/episodes.js": "887925b741af743ea81ca9b98f56e76deea9cc3952b4629b7a62b5b07b3508d4",
+    "src/layout.js": "3b97135d74c106d20951afe3fab1cd6487ef1d76b1584e2d04eeaa05196ea089",
+    "src/library-catalog.js": "23e13823be2aedce9107c2fed36e5690cf472be7c8c7423b3897720068401ebe",
+    "src/list-rows.js": "c69b9e3a6500696375985268fbdc40993eac53765790d1a1350035807a70ae83",
+    "src/model.js": "1240afec5e8d0492e470376ecc3f51b08eba0b78463c9ead4caaac7d5bd27bb4",
+    "src/secondary-pages.js": "5b2486cef2cfd5c8d0ab407e2578d170a8e9a32c1280af7f69bb3aa11b1b314b",
+    "src/transactions.js": "90a04812eab935f2c37a95b1317b88da4708bd1080c7294d72d04f96fa6d029e",
+    "src/viewing.js": "fb701b32fe3b9e06d3d9aef8131f4d93329b59dc2486851cc4fd3813964b7b9d",
+    "src/watchlist.js": "e68d3ca56f826673b50b0953d0f3a005d9e7a0b742af94c050b73e12029076d0",
+    "styles.css": "e9e802214a61fc61e5780d6ef8eba853a53c8b5f1d90daf2cd6b4de1d51521d0"
+  }
+}

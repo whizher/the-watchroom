@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "progress": {
+    "thor": {
+      "status": "paused",
+      "updatedAt": "2026-11-23T19:26:07.503Z"
+    }
+  },
+  "favorites": [
+    "thor"
+  ],
+  "settings": {
+    "theme": "light",
+    "spoilers": false
+  },
+  "initialized": true,
+  "exportedAt": "2026-11-23T19:26:07.503Z",
+  "application": "MCU Watch Tracker"
+}

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "progress": {
+    "loki:s1:e1": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s1:e2": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s1:e3": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s1:e4": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s1:e5": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s1:e6": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e1": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e2": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e3": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e4": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e5": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "loki:s2:e6": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e1": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e2": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e3": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e4": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e5": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "hawkeye:s1:e6": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e1": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e2": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e3": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e4": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e5": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e6": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e7": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    },
+    "wandavision:s1:e8": {
+      "status": "watched",
+      "source": "synthetic-schema-v1"
+    }
+  },
+  "favorites": [],
+  "settings": {
+    "theme": "dark",
+    "spoilers": false
+  },
+  "initialized": true,
+  "exportedAt": "2026-11-26T13:20:58.490Z",
+  "application": "MCU Watch Tracker"
+}
