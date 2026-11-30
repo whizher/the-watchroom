@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EMPTY} from '../src/model.js';
-import {routesFor} from '../src/viewing.js';
-import {baseRows, countLabel, emptyFilters, filterRows, normalizeSearchText} from '../src/watchlist.js';
+import {listRow,describeRow} from '../src/list-rows.js';
+import {recommend,routesFor} from '../src/viewing.js';
+import {baseRows, blockingFilters, recommendedRowId, countLabel, emptyFilters, filterRows, normalizeSearchText} from '../src/watchlist.js';
 import {seriesSummary} from '../src/episodes.js';
 
 const state=EMPTY();
@@ -41,3 +42,30 @@ test('search combines with filters and preserves original release, continuity an
  assert.ok(matches('2008').includes('iron-man'));
 });
 
+
+test('the marker maps the model unit to its exact route stop or full catalog title',()=>{
+ const history={...EMPTY(),progress:{'daredevil:s2:e3':{status:'watching'}}};
+ const {unit,earlier}=recommend(history,defenders);
+ assert.equal(earlier.id,'daredevil:s1:e1');
+ assert.equal(recommendedRowId(unit,false),'daredevil:s2');
+ assert.equal(recommendedRowId(unit,true),'daredevil');
+ assert.equal(recommendedRowId(null,true),null);
+});
+
+test('revealing one unit clears only incompatible criteria, retaining compatible filters and sorting',()=>{
+ const row=defenders.steps[0];
+ const filters={...emptyFilters(),search:'Jessica',kind:'series',scope:'optional',watch:'watched',sort:'title',hide:true};
+ assert.deepEqual(blockingFilters(state,row,filters),['search','watch','scope']);
+ assert.equal(filters.search,'Jessica');
+});
+
+test('recommended and completed rows have distinct accessible labels and independent tracking controls',()=>{
+ const seed={...EMPTY(),progress:{'daredevil:s1:e6':{status:'watching'},'iron-man':{status:'watched'}}};
+ const row=defenders.steps[0],ui={expanded:new Set(),advanced:new Set()};
+ const markup=listRow(seed,row,ui,false,null,row.id);
+ assert.match(markup,/aria-describedby="up-next-daredevil:s1"/);assert.match(markup,/Watch next episode, Daredevil · S1 E6/);
+ assert.match(markup,/>Watch next</);
+ const film=catalog.find(r=>r.id==='iron-man'),completed=listRow(seed,film,ui,false);
+ assert.equal(describeRow(seed,film).complete,true);assert.match(completed,/watch-row completed/);
+ assert.match(completed,/Return Iron Man to Unknown/);assert.match(completed,/Open Iron Man details/);assert.doesNotMatch(completed,/aria-describedby=/);
+});

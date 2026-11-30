@@ -68,6 +68,8 @@ async function stage2(){
  same(el('#next-heading').textContent,'Daredevil · S1 E6','Explicit resume');
  check(el('.gap').textContent.includes('S1 E5')&&el('.gap').textContent.includes('Unknown'),'Earlier gap remains visible');
  query('jessica');check(!el(row),'Search narrower than recommendation');await click(action('jump'));
+ same(el('#library-search').value,'jessica','Jump leaves the search intact');check(!el('.recommended'),'An unrelated row never gets the marker');
+ same(d.activeElement.dataset.action,'reveal-entry','Hidden recommendation offers an explicit reveal');await click(action('reveal-entry'));
  same(d.activeElement.dataset.id,ep,'Jump focuses exact episode');check(el(row+' .episode-grid'),'Season expanded');
  await click(row+' '+action('inline-advanced'));same(el(row+' select').options.length,5,'All episode statuses');
  const button=el(row+' '+action('episode-toggle',ep));button.focus({preventScroll:true});
@@ -422,7 +424,40 @@ async function keyboardAndGuidance(){
  line('PASS keyboard boundaries, Escape, exact focus return, skip link, guide, empty Undo and dismissal');
 }
 
+async function refinement(){
+ await start(320,current,synthetic());
+ const selected=()=>el('.watch-row.recommended'),pin=()=>el('.row-marker:not([hidden])');
+ same(selected().dataset.row,'daredevil:s1','Recommended route season');same(pin().textContent,'Up next','Text marker');
+ const quick=el('.row-check',selected());same(quick.textContent.trim(),'Watch next','Visible quick action');
+ check(quick.getAttribute('aria-label').includes('S1 E6'),'Row names the intended episode');
+ await click(quick);same(el('#next-heading').textContent,'Daredevil · S1 E7','Quick next advances');
+ await click('.feedback-line '+action('undo'));same(el('#next-heading').textContent,'Daredevil · S1 E6','Undo restores explicit activity');
+ await click(action('catalog'));same(selected().dataset.row,'daredevil','Full catalog highlights corresponding title');
+ for(const term of ["X-Men '97",'X-Men ’97','X–Men ’97','X-Men 97','   X‑MEN   97   ']){
+  query(term);same(el('.list-caption span').textContent,'1 title',term);
+  same(all('.watch-row').map(n=>n.dataset.row),['x-men-97'],'Consistent catalog result');check(!selected(),'No incorrect highlight');
+ }
+ query('DAREDEVIL');same(el('.list-caption span').textContent,'2 titles','Plural caption');
+ query('No matching title');same(el('.list-caption span').textContent,'0 titles','Zero caption');same(el('#announcements').textContent,'0 titles','Search count announced');
+ await click(action('filters'));await choose('[data-filter=kind]','series');await choose('[data-filter=sort]','title');
+ await click(action('jump'));same(el('[data-filter=kind]').value,'series','Hidden Jump preserved type');await click(action('reveal-entry'));
+ same(el('[data-filter=kind]').value,'series','Reveal retains compatible type');same(el('[data-filter=sort]').value,'title','Reveal retains explicit sorting');
+ same(el(action('catalog')).getAttribute('aria-pressed'),'true','Reveal retains list scope');same(el('#library-search').value,'','Cleared only blocking search');
+ same(d.activeElement.dataset.id,'daredevil:s1:e6','Full catalog jumps into exact season and episode');
+ await click(action('jump'));same(d.activeElement.dataset.id,'daredevil:s1:e6','Already-expanded Jump');
+ await click(selected().querySelector(action('inline-advanced','daredevil')));await click(selected().querySelector(action('season-watched','daredevil')));
+ check(!selected()||selected().dataset.row!=='jessica-jones' || el('#next-heading').textContent.includes('Jessica'),'One consistent recommendation after bulk watch');
+ await click('.feedback-line '+action('undo'));same(saved().progress,synthetic().progress,'Bulk Undo exact');
+ await choose(action('preferred-route'),'infinity');same(selected()?.dataset.row,undefined,'Active filters keep an out-of-scope recommendation hidden');
+ await click(action('clear-filters'));same(selected().dataset.row,el(action('jump')).dataset.row,'Changed route selects the model row');
+ const movie=selected();await click(el('.row-check',movie));check(movie.classList.contains('completed'),'Completed movie retains its row');
+ check(el('.row-title',movie)&&el('.row-save',movie)&&el('.row-check',movie).getAttribute('aria-disabled')==='false','Completed movie remains interactive');
+ check(el('[data-row-meta]',movie).textContent.includes('Watched'),'Completion has a text label');await click('.feedback-line '+action('undo'));
+ check(!movie.classList.contains('completed'),'Undo restores ordinary row style');fit();
+ line('PASS refinement: search variants and grammar, announcements, recommendation, exact reveal, scope, compact controls, completion and Undo');
+}
 async function main(){
+ if(suite==='refinement')return refinement();
  if(suite==='contrast')return contrasts();
  if(suite==='axe')return scans();
  if(suite==='benchmark')return benchmarks();
@@ -431,6 +466,6 @@ async function main(){
  if(suite==='tasks')return measureInteractions();
  if(suite==='backups'){await backupChecks();await safeguards();return;}
  await stage1();if(suite!=='stage1')await stage2();if(!['stage1','stage2'].includes(suite))await stage3();
- if(suite==='all'){await queuedIntents();await keyboardAndGuidance();await responsive();await contrasts();if(qa||settings.has('previous')){await measureInteractions();await backupChecks();await safeguards();}}
+ if(suite==='all'){await refinement();await queuedIntents();await keyboardAndGuidance();await responsive();await contrasts();if(qa||settings.has('previous')){await measureInteractions();await backupChecks();await safeguards();}}
 }
 main().then(()=>{result.textContent='PASS';}).catch(err=>{result.textContent='FAIL';line(err.stack);});

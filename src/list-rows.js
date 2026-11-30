@@ -7,14 +7,14 @@ import {escapeHTML as e,poster,icon,unitName} from './layout.js';
 export function describeRow(state,row) {
  const title=BY_ID.get(row.titleId),s=rowStats(state,row),series=title.kind==='series';
  const format=row.season?'Season '+row.season:series?countLabel(title.seasons.length,'season'):kinds[title.kind];
- const activity=s.watching?' · In progress':s.paused?' · Paused':s.unknown===s.total?' · Unknown':'';
+ const activity=s.watching?' · In progress':s.paused?' · Paused':s.unknown===s.total?' · Unknown':s.notStarted===s.total?' · Not started':'';
  const info=title.upcoming?'Upcoming':series?`${s.watched}/${s.total} watched${activity}`:formatStatus(statusOf(state,title.id));
  const next=series?nextInRow(state,title,row.season):null;
  const complete=!title.upcoming && s.watched===s.total;
- const label=series?(next?'Mark '+unitName(next)+' watched':complete?'Season or series complete':'No eligible next episode'):
+ const label=series?(next?'Watch next episode, '+unitName(next)+' — mark watched':complete?(row.season?'Season complete':'Series complete'):'No eligible next episode'):
   complete?'Return '+title.title+' to Unknown':'Mark '+title.title+' watched';
  return {meta:`${format} · ${row.release.slice(0,4)} · ${info}`,label,complete,available:!title.upcoming&&(!series||!!next),
-  symbol:complete?icon('check'):series&&next?'+1':series?'–':'',next:next?.id};
+  symbol:complete?icon('check'):series&&next?'<span class="watch-next-label">Watch next</span>':series?'–':'',next:next?.id};
 }
 export function rowBody(state,row,ui,undo) {
  const t=BY_ID.get(row.titleId);
@@ -32,19 +32,21 @@ export function rowBody(state,row,ui,undo) {
   <div id="body-${key}" data-sub-body="${season.number}">${open?contents(season):''}</div></div>`;
  }).join('');
 }
-export function listRow(state,row,ui,undo,order=null) {
+export function listRow(state,row,ui,undo,order=null,recommendedId=null) {
  const t=BY_ID.get(row.titleId),series=t.kind==='series',info=describeRow(state,row);
  const favorite=state.favorites.includes(t.id),opened=ui.expanded.has(row.id);
  const tags=`data-id="${t.id}" data-row-key="${row.id}"`;
  const action=series?'expand-row':'open';
  const episodeHint=row.season?' season '+row.season:'';
  const titleAction=series?`aria-expanded="${opened}" aria-controls="row-body-${row.id}" aria-label="${e(t.title+episodeHint+', episodes')}"`:`aria-label="Open ${e(t.title)} details"`;
+ const recommended=row.id===recommendedId, markerId='up-next-'+row.id;
  const saveLabel=(favorite?'Remove ':'Add ')+t.title+(favorite?' from My List':' to My List');
  const checkControl=t.upcoming?'':`<button class="row-check ${info.complete?'done':''}" data-action="row-watch" ${tags} aria-disabled="${!info.available}" aria-label="${e(info.label)}" title="${e(info.label)}"${info.next?` data-unit="${info.next}"`:''}><span class="check-box" aria-hidden="true">${info.symbol}</span></button>`;
  const orderButtons=order?`<div class="order-tools"><button class="order-button" data-action="move-up" data-id="${t.id}" aria-disabled="${order.first}" aria-label="Move ${e(t.title)} up">Move up</button>
  <button class="order-button" data-action="move-down" data-id="${t.id}" aria-disabled="${order.last}" aria-label="Move ${e(t.title)} down">Move down</button></div>`:'';
- return `<article class="watch-row" data-row="${row.id}"><div class="row-main">${poster(t)}
- <button type="button" class="row-title" data-action="${action}" ${tags} ${titleAction}><strong>${e(t.title)}${series?icon('chevron'):''}</strong><span class="meta" data-row-meta>${e(info.meta)}</span></button>
+ return `<article class="watch-row${info.complete?' completed':''}${recommended?' recommended':''}" data-row="${row.id}"><div class="row-main">
+ <span class="row-poster">${poster(t)}<span class="row-marker" id="${markerId}" ${recommended?'':'hidden'}>Up next</span></span>
+ <button type="button" class="row-title" data-action="${action}" ${tags} ${titleAction}${recommended?' aria-describedby="'+markerId+'"':''}><strong>${e(t.title)}${series?icon('chevron'):''}</strong><span class="meta" data-row-meta>${e(info.meta)}</span></button>
  ${checkControl}<button type="button" class="row-save" data-action="${order?'remove-favorite':'favorite'}" ${tags} aria-label="${e(saveLabel)}" aria-pressed="${favorite}" title="${e(saveLabel)}">${icon('bookmark')}</button></div>${orderButtons}
  ${series?`<div id="row-body-${row.id}" class="row-body">${rowBody(state,row,ui,undo)}</div>`:''}</article>`;
 }

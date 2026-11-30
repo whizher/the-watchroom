@@ -111,6 +111,14 @@ progress::-webkit-progress-bar { background:var(--panel3);border-radius:99px; } 
 .row-save,.row-check { flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:.45rem;color:var(--muted); }
 .row-save[aria-pressed="true"] { color:var(--gold); }.row-save .glyph { width:1.3rem;height:1.3rem; }
 .row-check .check-box { display:grid;place-items:center;width:1.35rem;height:1.35rem;border:1.5px solid var(--control);border-radius:.3rem; }
+.row-poster { position:relative;display:inline-flex;flex:none; }
+.row-marker { position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;
+ background:var(--panel);color:var(--gold);border:1px solid var(--gold);border-radius:.25rem;padding:0 .16rem;font-size:.66rem;font-weight:750;line-height:1.35; }
+.watch-row.recommended>.row-main { background:var(--panel);box-shadow:inset 2px 0 var(--gold); }
+.watch-row.completed .row-poster .art { filter:grayscale(.88); }
+.row-check[data-unit] .check-box { width:100%;height:auto;min-height:2rem;padding:.1rem;border-radius:.35rem; }
+.watch-next-label { max-width:4.5ch;line-height:1.05;text-align:center; }
+.jump-notice { grid-column:1/-1;color:var(--muted);font-size:.85rem; }
 .row-check.done { color:var(--good); }.row-check.done .check-box { border-color:var(--good); }
 .guide,.about-route { margin-top:.6rem;color:var(--muted);font-size:.83rem; }.guide summary,.about-route summary { display:list-item;width:fit-content;min-height:28px;padding:.2rem 0; }.guide p,.about-route p { max-width:55rem;margin:.2rem 0 .5rem; }
 .notice,.empty { border:1px solid var(--line);background:var(--panel);border-radius:.5rem;padding:.8rem 1rem;font-size:.9rem; }

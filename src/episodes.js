@@ -1,7 +1,7 @@
 import {episodeUnits,ARCHIVED_EPISODE} from './library-catalog.js';
 import {formatStatus,statusOf,statsFor,titleStatus,titleStats} from './model.js';
 import {recommend} from './viewing.js';
-import {escapeHTML as e,opts,icon} from './layout.js';
+import {escapeHTML as e,opts,icon,unitName} from './layout.js';
 import {kinds,continuityLabels,countLabel} from './watchlist.js';
 
 const statuses=['unknown','not-started','watching','paused','watched'];
@@ -19,8 +19,12 @@ export function nextInRow(state,title,season) {
  const steps=seasons.map(n=>({id:title.id+':s'+n,titleId:title.id,season:n}));
  return recommend(state,{steps}).unit;
 }
+export function nextEpisodeLabel(next,season) {
+ return 'Mark next episode watched'+(next?', '+unitName(next):' in season '+season);
+}
 export function seasonBlock(state,title,season,{advanced=false,inline=false,undo=false}={}) {
  const n=season.number, ids=episodeUnits(title,n),s=statsFor(state,ids),key=title.id+':s'+n;
+ const next=nextInRow(state,title,n);
  const tags=`data-id="${title.id}" data-season="${n}"`;
  const grid=ids.map((id,i)=>{
   const status=statusOf(state,id);
@@ -29,7 +33,7 @@ export function seasonBlock(state,title,season,{advanced=false,inline=false,undo
  const editors=advanced?`<div class="episode-editor" id="edit-${inline?'inline':'dialog'}-${key}">${ids.map((id,i)=>`<label class="episode-select-wrap"><span>Episode ${i+1}</span>${statusSelect(id,statusOf(state,id),`Season ${n} episode ${i+1} status`)}</label>`).join('')}</div>`:'';
  return `<section class="season-row" data-season-number="${n}"><div class="season-head"><div><strong>Season ${n}</strong> <small class="muted">${season.year}</small>
  <span class="micro" data-season-summary>${seasonSummary(s)}</span></div><div class="small-actions">
- <button class="button secondary" data-action="season-next" ${tags} aria-label="Mark next episode watched in season ${n}" aria-disabled="${!nextInRow(state,title,n)}">Mark next episode watched</button>${inline?undoButton(undo):''}</div></div>
+ <button class="button secondary" data-action="season-next" ${tags} aria-label="${e(nextEpisodeLabel(next,n))}" aria-disabled="${!next}">Mark next episode watched</button>${inline?undoButton(undo):''}</div></div>
  <div class="episode-grid">${grid}</div>
  ${inline?`<button class="text-button editor-switch" data-action="inline-advanced" ${tags} aria-expanded="${advanced}">${advanced?'Hide':'Edit'} episode statuses</button>`:''}
  <div class="bulk-actions" ${inline&&!advanced?'hidden':''}><span>Entire season ${n}</span>

@@ -1,11 +1,11 @@
 import {statistics, settingsPage, listDescription} from './secondary-pages.js';
 import {listRow, rowBody, describeRow} from './list-rows.js';
-import {seasonBlock, dialog, nextInRow, episodeLabel, episodeSymbol, seasonSummary, seriesSummary, rating, undoButton as undoMarkup} from './episodes.js';
+import {seasonBlock, dialog, nextInRow, nextEpisodeLabel, episodeLabel, episodeSymbol, seasonSummary, seriesSummary, rating, undoButton as undoMarkup} from './episodes.js';
 import {escapeHTML as e, frame, pageFromHash, icon, routeSummary, nextSection, listTools} from './layout.js';
-import {countLabel, emptyFilters, baseRows, filterRows, titleRow} from './watchlist.js';
+import {countLabel, emptyFilters, baseRows, filterRows, blockingFilters, recommendedRowId, titleRow} from './watchlist.js';
 import {compatibleCopy} from './compatibility.js';
 import {openStorage, editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
-import {preferredRoute, routesFor, visibleFavorites, moveFavorite} from './viewing.js';
+import {preferredRoute, recommend, routesFor, visibleFavorites, moveFavorite} from './viewing.js';
 import {BY_ID, episodeUnits, ARCHIVED_EPISODE} from './library-catalog.js';
 import {STORAGE_KEY, statusOf, titleStats, titleStatus, statsFor, formatStatus, validateBackup, mergeBackup, backupJSON} from './model.js';
 
@@ -22,7 +22,11 @@ const storageProblem=storage.problem || (!lockManager?'Read-only mode. This brow
 let state=storage.state;
 let undoTransaction=null;
 let lastWatchFeedback='';
-function persist(next) {storage.write(next);state=next;}
+let externalNotice='';
+function persist(next) {
+ if(externalNotice)throw new StaleWriteError(externalNotice);
+ storage.write(next);state=next;
+}
 let focusReturn=null;
 let uiGeneration=0;
 const ui={view:pageFromHash(location.hash),sessionRoute:null,catalog:false,hideWatched:false,filters:emptyFilters(),filtersOpen:false,selected:null,details:false,expanded:new Set(),advanced:new Set()};
@@ -35,7 +39,7 @@ function visibleRows() {
  return filterRows(state,baseRows(selectedRoute(),ui.catalog),ui.filters);
 }
 function rowOrder(index,len) {return ui.view==='my-list'?{first:index===0,last:index===len-1}:null;}
-function rowsHTML(rows) {return rows.map((r,i)=>listRow(state,r,ui,!!undoTransaction,rowOrder(i,rows.length))).join('');}
+function rowsHTML(rows,recommendedId=null) {return rows.map((r,i)=>listRow(state,r,ui,!!undoTransaction,rowOrder(i,rows.length),recommendedId)).join('');}
 function listCaption(count) {
  const route=selectedRoute();
  return `<h2 tabindex="-1">${e(ui.catalog?'Full catalog':route.name)}</h2><span data-result-count>${countLabel(count,ui.catalog?'title':'stop')}</span>`;
@@ -44,9 +48,9 @@ function noResults() {
  if(ui.view==='my-list')return state.favorites.length?'All saved titles are hidden. Turn off Hide watched to see them.':'Your list is empty. Save a title using its bookmark.';
  return ui.catalog||selectedRoute().steps.length?'No matching entries. Try another search or clear the filters.':'Your route is empty. Save titles from the full catalog.';
 }
-function results() {
- const rows=visibleRows(),route=selectedRoute();
- return `<div class="list-caption">${listCaption(rows.length)}</div><div class="watch-rows">${rowsHTML(rows)}</div>
+function results(route=selectedRoute(),selection=recommend(state,route)) {
+ const rows=visibleRows(),recommendedId=recommendedRowId(selection.unit,ui.catalog);
+ return `<div class="list-caption">${listCaption(rows.length)}</div><div class="watch-rows">${rowsHTML(rows,recommendedId)}</div>
  <div class="empty" ${rows.length?'hidden':''}>${e(noResults())} <button class="plain-link" data-action="${!ui.catalog&&!route.steps.length?'browse-all':'clear-filters'}">${!ui.catalog&&!route.steps.length?'Browse full catalog':'Clear filters'}</button></div>
  ${!ui.catalog?`<details class="about-route" data-disclosure="about-route"><summary>About this order</summary><p>${e(selectedRoute().description)}</p></details>`:''}`;
 }
@@ -79,18 +83,35 @@ function toggleInlineEditor(control) {
  const button=parent.querySelector('[data-action="inline-advanced"][data-season="'+n+'"]');
  if(button)window.scrollBy({top:button.getBoundingClientRect().top-offset,behavior:'instant'});
 }
-function jumpTo(unit,step) {
- const route=selectedRoute();
- ui.catalog=false;
- if(!filterRows(state,route.steps,ui.filters).some(r=>r.id===step))ui.filters=emptyFilters();
- const row=route.steps.find(r=>r.id===step);
+function updateJumpNotice() {
+ const notice=app.querySelector('[data-jump-notice]');
+ if(notice)notice.hidden=!!app.querySelector('.watch-row.recommended');
+}
+function jumpTo(reveal=false) {
+ const route=selectedRoute(), {unit}=recommend(state,route);
+ if(!unit)return;
+ const rowId=recommendedRowId(unit,ui.catalog);
+ const row=baseRows(route,ui.catalog).find(r=>r.id===rowId);
  if(!row)return;
- if(row.season)ui.expanded.add(step);
+ const blocked=blockingFilters(state,row,ui.filters);
+ if(blocked.length && !reveal){
+  const notice=app.querySelector('[data-jump-notice]');
+  notice.hidden=false;
+  notice.querySelector('button').focus({preventScroll:true});
+  announce('This entry is hidden by your search or filters.');
+  return;
+ }
+ const defaults=emptyFilters();
+ for(const key of blocked)ui.filters[key]=defaults[key];
+ if(unit.season){
+  ui.expanded.add(row.id);
+  ui.expanded.add(unit.titleId+':s'+unit.season);
+ }
+ uiGeneration++;
  render();
- const el=app.querySelector('.watch-row[data-row="'+CSS.escape(step)+'"]');
- const destination=el?.querySelector('.ep-button[data-id="'+CSS.escape(unit)+'"]')||el?.querySelector('.row-title');
- destination?.focus({preventScroll:true});
- destination?.scrollIntoView({block:'center',behavior:'instant'});
+ const el=app.querySelector('.watch-row.recommended');
+ const destination=el?.querySelector('.ep-button[data-id="'+CSS.escape(unit.id)+'"]')||el?.querySelector('.row-title');
+ if(destination){destination.focus({preventScroll:true});destination.scrollIntoView({block:'center',behavior:'instant'});}
 }
 
 function guide() {
@@ -98,10 +119,10 @@ function guide() {
  `<details class="guide" data-disclosure="guide"><summary>New to tracking?</summary><p>Unknown means you haven’t recorded a status. Mark anything you’ve already seen. Your preferred route guides recommendations. Progress stays in this browser. A JSON backup moves it between devices.</p><button class="button secondary" data-action="dismiss-guide">Dismiss guide</button></details>`:'';
 }
 function watchlist() {
- const route=selectedRoute();
- return `<div id="overview">${routeSummary(state,route)}</div><div id="recommendation">${nextSection(state,route)}</div>
+ const route=selectedRoute(),selection=recommend(state,route);
+ return `<div id="overview">${routeSummary(state,route)}</div><div id="recommendation">${nextSection(state,route,selection)}</div>
  <div class="feedback-line"><span data-watch-feedback>${e(lastWatchFeedback)}</span>${undoButton()}</div>
- <div id="guide-slot">${guide()}</div>${listTools(routesFor(state),route,ui,!!storageProblem)}<div id="results">${results()}</div>`;
+ <div id="guide-slot">${guide()}</div>${listTools(routesFor(state),route,ui,!!storageProblem)}<div id="results">${results(route,selection)}</div>`;
 }
 function listPage() {
  const rows=visibleRows(),desc=listDescription(state,routesFor(state).at(-1));
@@ -117,7 +138,7 @@ function refreshMyListSummary() {
 }
 
 function shell(content) {
- return frame(ui.view,content,{modal:ui.selected?detailsDialog():'',spoilers:state.settings.spoilers,problem:storageProblem});
+ return frame(ui.view,content,{modal:ui.selected?detailsDialog():'',spoilers:state.settings.spoilers,problem:storageProblem||externalNotice});
 }
 
 function detailsDialog() {
@@ -176,6 +197,7 @@ function render() {
  const openDetails=[...app.querySelectorAll('details[data-disclosure][open]')].map(el=>el.dataset.disclosure);
  const content = ({watchlist,'my-list':listPage,stats:()=>statistics(state,selectedRoute()),settings:()=>settingsPage(state,routesFor(state),preferredRoute(state),!motionAllowed.matches)})[ui.view]();
  app.innerHTML = shell(content);
+ updateJumpNotice();
  for(const name of openDetails){const el=app.querySelector('details[data-disclosure="'+CSS.escape(name)+'"]');if(el)el.open=true;}
  applyAccess(app);
  restoreControl(focus);
@@ -211,7 +233,9 @@ function updateSeasonBlock(container,title,n,ids) {
   const select=container.querySelector('select'+tag);if(select)select.value=status;
  }
  container.querySelector('[data-season-summary]').textContent=seasonSummary(s);
- container.querySelector('[data-action="season-next"]').setAttribute('aria-disabled',String(!nextInRow(state,title,n)));
+ const next=nextInRow(state,title,n),button=container.querySelector('[data-action="season-next"]');
+ button.setAttribute('aria-disabled',String(!next));
+ button.setAttribute('aria-label',nextEpisodeLabel(next,n));
  container.querySelector('[data-action="season-watched"]').setAttribute('aria-disabled',String(s.watched===s.total));
  container.querySelector('[data-action="season-unknown"]').setAttribute('aria-disabled',String(s.unknown===s.total));
 }
@@ -233,6 +257,7 @@ function refreshEpisode(id,message) {
 }
 function updateRow(el,row,ids) {
  const title=BY_ID.get(row.titleId),info=describeRow(state,row);
+ el.classList.toggle('completed',info.complete);
  el.querySelector('[data-row-meta]').textContent=info.meta;
  const b=el.querySelector('.row-check');
  if(b){
@@ -252,14 +277,23 @@ function updateRow(el,row,ids) {
 function refreshListProgress(ids) {
  const container=app.querySelector('.watch-rows');if(!container)return render();
  const rows=visibleRows(), existing=new Map([...container.children].map(node=>[node.dataset.row,node]));
+ const route=selectedRoute(),selection=ui.view==='watchlist'?recommend(state,route):null;
+ const recommendedId=recommendedRowId(selection?.unit,ui.catalog);
  const focused=document.activeElement, oldRow=focused.closest?.('.watch-row');
  const oldIndex=oldRow?[...container.children].indexOf(oldRow):-1;
  const affected=new Set(ids.map(id=>id.split(':')[0]));
  rows.forEach((row,i)=>{
   let node=existing.get(row.id);existing.delete(row.id);
   if(!node){
-   const tpl=document.createElement('template');tpl.innerHTML=listRow(state,row,ui,!!undoTransaction,rowOrder(i,rows.length));node=tpl.content.firstElementChild;
+   const tpl=document.createElement('template');tpl.innerHTML=listRow(state,row,ui,!!undoTransaction,rowOrder(i,rows.length),recommendedId);node=tpl.content.firstElementChild;
   }else if(affected.has(row.titleId))updateRow(node,row,ids);
+  const recommended=row.id===recommendedId;
+  if(node.classList.contains('recommended')!==recommended){
+   node.classList.toggle('recommended',recommended);
+   const marker=node.querySelector('.row-marker'),button=node.querySelector('.row-title');
+   marker.hidden=!recommended;
+   if(recommended)button.setAttribute('aria-describedby',marker.id);else button.removeAttribute('aria-describedby');
+  }
   if(container.children[i]!==node)container.insertBefore(node,container.children[i]||null);
   if(ui.view==='my-list'){
    node.querySelector('[data-action="move-up"]').setAttribute('aria-disabled',String(i===0));
@@ -270,8 +304,9 @@ function refreshListProgress(ids) {
  const empty=app.querySelector('#results .empty');
  if(empty){empty.hidden=!!rows.length;if(!rows.length)empty.firstChild.textContent=noResults()+' ';}
  if(ui.view==='watchlist') {
-  const r=selectedRoute();app.querySelector('#overview').innerHTML=routeSummary(state,r);
-  app.querySelector('#recommendation').innerHTML=nextSection(state,r);
+  app.querySelector('#overview').innerHTML=routeSummary(state,route);
+  app.querySelector('#recommendation').innerHTML=nextSection(state,route,selection);
+  updateJumpNotice();
   app.querySelector('.list-caption').innerHTML=listCaption(rows.length);
  }else refreshMyListSummary();
  if(oldIndex>=0 && !focused.isConnected) {
@@ -334,9 +369,18 @@ function undoLast() {
 }
 window.addEventListener('storage',event=>{
  if (event.key!==STORAGE_KEY && event.key!==null) return;
- const hadUndo=!!undoTransaction;
- undoTransaction=null;syncUndo();
- toast('Saved history changed in another tab. Reload before editing.'+(hadUndo?' Undo is no longer available.':''));
+ const hadUndo=!!undoTransaction,top=app.querySelector('.dialog')?.scrollTop;
+ const latest=openStorage(()=>window.localStorage);
+ // Refresh the display only. Edits and exports keep the original revision guard until reload.
+ if(!latest.problem)state=latest.state;
+ externalNotice=latest.problem||'Saved history changed in another tab. Reload before editing or exporting.';
+ if(hadUndo)externalNotice+=' Undo is no longer available.';
+ undoTransaction=null;lastWatchFeedback='';uiGeneration++;
+ render();
+ if(ui.selected){
+  app.querySelector('.dialog').scrollTop=top||0;
+  announce(externalNotice);
+ }
 });
 function setTheme(theme) {
  try {
@@ -424,6 +468,7 @@ function downloadBackup(data,filename) {
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportData() {
+ if(externalNotice)return toast(externalNotice);
  let latest;
  try {latest=storage.snapshot();} catch(err){return toast(err.message);}
  downloadBackup(latest,'mcu-watch-tracker-backup-'+new Date().toISOString().slice(0,10)+'.json');
@@ -526,7 +571,7 @@ function handleClick(action,id,value,target) {
   if(fromEmpty)app.querySelector('#library-search')?.focus({preventScroll:true});
   return;
  }
- if(action==='jump')return jumpTo(target.dataset.unit,target.dataset.row);
+ if(action==='jump'||action==='reveal-entry')return jumpTo(action==='reveal-entry');
  if(action==='expand-row'||action==='expand-season')return toggleRow(target);
  if(action==='inline-advanced')return toggleInlineEditor(target);
  if(action==='theme')return setTheme(state.settings.theme==='dark'?'light':'dark');
@@ -590,7 +635,7 @@ document.addEventListener('input',evt=>{
  if(evt.target.dataset.filter!=='search')return;
  uiGeneration++;ui.filters.search=evt.target.value;
  const resultsNode=app.querySelector('#results'),previous=resultsNode.querySelector('[data-result-count]').textContent;
- resultsNode.innerHTML=results();applyAccess(resultsNode);
+ resultsNode.innerHTML=results();applyAccess(resultsNode);updateJumpNotice();
  const count=resultsNode.querySelector('[data-result-count]').textContent;
  if(count!==previous)announce(count);
 });

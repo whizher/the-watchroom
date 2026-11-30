@@ -16,6 +16,13 @@ export const emptyFilters=()=>({search:'',kind:'all',continuity:'all',watch:'all
 export const titleRow = t => ({id:t.id,titleId:t.id,season:null,release:t.release});
 const catalogOrder=CATALOG.map(titleRow).sort((a,b)=>a.release.localeCompare(b.release)||a.id.localeCompare(b.id));
 export const baseRows=(route,catalog)=>catalog?catalogOrder:route.steps;
+export const recommendedRowId=(unit,catalog)=>unit ? (catalog?unit.titleId:unit.stepId) : null;
+// Evaluate each active condition separately so revealing a result preserves compatible filters and sort.
+export function blockingFilters(state,row,filters) {
+ const defaults=emptyFilters();
+ return ['search','kind','continuity','watch','scope','hide'].filter(key=>
+  filters[key]!==defaults[key] && !filterRows(state,[row],{...defaults,[key]:filters[key]}).length);
+}
 export function rowStats(state,row) {
  const title=BY_ID.get(row.titleId);
  return row.season?statsFor(state,episodeUnits(title,row.season)):titleStats(state,title);
