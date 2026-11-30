@@ -2,12 +2,12 @@ import {episodeUnits,ARCHIVED_EPISODE} from './library-catalog.js';
 import {formatStatus,statusOf,statsFor,titleStatus,titleStats} from './model.js';
 import {recommend} from './viewing.js';
 import {escapeHTML as e,opts,icon} from './layout.js';
-import {kinds,continuityLabels} from './watchlist.js';
+import {kinds,continuityLabels,countLabel} from './watchlist.js';
 
 const statuses=['unknown','not-started','watching','paused','watched'];
 export const episodeSymbol=status=>({unknown:'?','not-started':'–',watching:'◷',paused:'Ⅱ',watched:'✓'})[status];
 export const episodeLabel=(season,number,status)=>`Season ${season} episode ${number}, ${formatStatus(status)}`;
-export const seriesSummary=s=>`${s.watched}/${s.total} episodes watched · ${s.unknown} with unknown history.`;
+export const seriesSummary=s=>`${s.watched}/${countLabel(s.total,'episode')} watched · ${s.unknown} with unknown history.`;
 export const seasonSummary=s=>`${s.watched}/${s.total} watched · ${s.unknown} Unknown`;
 export const undoButton=available=>`<button type="button" class="button secondary undo-control" data-action="undo" aria-label="Undo last watch edit" aria-disabled="${!available}">Undo</button>`;
 export const rating=s=>s==='watched'?'green':s==='watching'?'gold':s==='paused'?'red':'';
@@ -44,14 +44,14 @@ export function dialog(state,title,{advanced,undo,plot}) {
  const series=title.kind==='series';
  let editor;
  if(title.upcoming) editor=`<p class="notice">Scheduled for ${release}. Viewing controls become available after release and a catalog update.</p>`;
- else if(series) editor=`<div class="progress" role="meter" aria-label="${stats.watched} of ${stats.total} units watched" aria-valuemin="0" aria-valuemax="${stats.total}" aria-valuenow="${stats.watched}"><div class="progress-fill" style="--fraction:${stats.watched/stats.total}"></div></div>
+ else if(series) editor=`<div class="progress" role="meter" aria-label="${stats.watched} of ${countLabel(stats.total,'unit')} watched" aria-valuemin="0" aria-valuemax="${stats.total}" aria-valuenow="${stats.watched}"><div class="progress-fill" style="--fraction:${stats.watched/stats.total}"></div></div>
  <p class="micro" data-series-summary>${seriesSummary(stats)}</p>${archived}
  <button class="text-button" data-action="detail-toggle" aria-expanded="${advanced}">${advanced?'Hide detailed episode statuses':'Edit individual episode statuses'}</button>
  ${title.seasons.map(season=>seasonBlock(state,title,season,{advanced})).join('')}`;
  else editor=`<label class="setting-row"><strong>Viewing status</strong>${statusSelect(title.id,statusOf(state,title.id),'Movie or special watch status')}</label>`;
  return `<div class="overlay" data-action="close-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
  <div class="dialog-head"><div><p class="eyebrow">${e(kinds[title.kind])} · ${e(continuityLabels[title.continuity])}</p><h2 id="detail-title">${e(title.title)}</h2>
- <p class="micro">${series?title.seasons.length+(title.seasons.length===1?' season':' seasons'):title.runtime?title.runtime+' min':'Release planned'} · US ${title.upcoming?'scheduled release':'release'} ${release}</p></div>
+ <p class="micro">${series?countLabel(title.seasons.length,'season'):title.runtime?title.runtime+' min':'Release planned'} · US ${title.upcoming?'scheduled release':'release'} ${release}</p></div>
  <div class="dialog-tools">${undoButton(undo)}<button class="icon-button" data-action="close" aria-label="Close detail panel">×</button></div></div>
  <div class="dialog-content"><div class="visually-hidden" data-episode-announcement role="status" aria-atomic="true"></div>
  <div class="route-meta"><span class="chip">${title.optional?'Optional viewing':'Core / connected'}</span><span class="chip ${rating(status)}">${title.upcoming?'Upcoming':formatStatus(status)}</span></div>

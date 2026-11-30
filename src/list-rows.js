@@ -1,12 +1,12 @@
 import {BY_ID,episodeUnits} from './library-catalog.js';
 import {statusOf,formatStatus,statsFor} from './model.js';
-import {rowStats,kinds} from './watchlist.js';
+import {rowStats,kinds,countLabel} from './watchlist.js';
 import {nextInRow,seasonBlock,seasonSummary} from './episodes.js';
 import {escapeHTML as e,poster,icon,unitName} from './layout.js';
 
 export function describeRow(state,row) {
  const title=BY_ID.get(row.titleId),s=rowStats(state,row),series=title.kind==='series';
- const format=row.season?'Season '+row.season:series?title.seasons.length+(title.seasons.length===1?' season':' seasons'):kinds[title.kind];
+ const format=row.season?'Season '+row.season:series?countLabel(title.seasons.length,'season'):kinds[title.kind];
  const activity=s.watching?' · In progress':s.paused?' · Paused':s.unknown===s.total?' · Unknown':'';
  const info=title.upcoming?'Upcoming':series?`${s.watched}/${s.total} watched${activity}`:formatStatus(statusOf(state,title.id));
  const next=series?nextInRow(state,title,row.season):null;

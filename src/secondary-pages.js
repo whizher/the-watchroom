@@ -1,4 +1,5 @@
 import {CATALOG_REVIEWED,CONTENT_SOURCES} from './library-catalog.js';
+import {countLabel} from './watchlist.js';
 import {scopeIds,scopeStats,routeUnits} from './viewing.js';
 import {escapeHTML as e,routePicker} from './layout.js';
 
@@ -6,7 +7,7 @@ export function listDescription(state,route) {
  const count=state.favorites.length, s=scopeStats(state,routeUnits(route).map(unit=>unit.id));
  if(!count)return 'Save titles in Watchlist to choose your own viewing order.';
  const condition=!s.total?'Upcoming titles only':s.watched===s.total?'All released entries watched':s.watched?'Partially watched':'No confirmed watches yet';
- return `${count} saved ${count===1?'title':'titles'} · ${condition}`;
+ return `${countLabel(count,'saved title')} · ${condition}`;
 }
 export function statistics(state,route) {
  const scopes=[['Released core',scopeIds('core')],['Full released catalog',scopeIds('all')],[route.name,routeUnits(route).map(u=>u.id)]]

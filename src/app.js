@@ -2,7 +2,7 @@ import {statistics, settingsPage, listDescription} from './secondary-pages.js';
 import {listRow, rowBody, describeRow} from './list-rows.js';
 import {seasonBlock, dialog, nextInRow, episodeLabel, episodeSymbol, seasonSummary, seriesSummary, rating, undoButton as undoMarkup} from './episodes.js';
 import {escapeHTML as e, frame, pageFromHash, icon, routeSummary, nextSection, listTools} from './layout.js';
-import {emptyFilters, baseRows, filterRows, titleRow} from './watchlist.js';
+import {countLabel, emptyFilters, baseRows, filterRows, titleRow} from './watchlist.js';
 import {compatibleCopy} from './compatibility.js';
 import {openStorage, editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
 import {preferredRoute, routesFor, visibleFavorites, moveFavorite} from './viewing.js';
@@ -38,7 +38,7 @@ function rowOrder(index,len) {return ui.view==='my-list'?{first:index===0,last:i
 function rowsHTML(rows) {return rows.map((r,i)=>listRow(state,r,ui,!!undoTransaction,rowOrder(i,rows.length))).join('');}
 function listCaption(count) {
  const route=selectedRoute();
- return `<h2 tabindex="-1">${e(ui.catalog?'Full catalog':route.name)}</h2><span>${count} ${ui.catalog?'titles':'stops'}</span>`;
+ return `<h2 tabindex="-1">${e(ui.catalog?'Full catalog':route.name)}</h2><span data-result-count>${countLabel(count,ui.catalog?'title':'stop')}</span>`;
 }
 function noResults() {
  if(ui.view==='my-list')return state.favorites.length?'All saved titles are hidden. Turn off Hide watched to see them.':'Your list is empty. Save a title using its bookmark.';
@@ -224,7 +224,7 @@ function refreshEpisode(id,message) {
   const n=Number(id.split(':s').at(-1).split(':')[0]);
   updateSeasonBlock(panel.querySelector('[data-season-number="'+n+'"]'),title,n,[id]);
   const s=titleStats(state,title),meter=panel.querySelector('[role="meter"]'),overall=titleStatus(state,title);
-  meter.setAttribute('aria-valuenow',s.watched);meter.setAttribute('aria-label',s.watched+' of '+s.total+' units watched');
+  meter.setAttribute('aria-valuenow',s.watched);meter.setAttribute('aria-label',s.watched+' of '+countLabel(s.total,'unit')+' watched');
   meter.firstElementChild.style.setProperty('--fraction',s.watched/s.total);
   panel.querySelector('[data-series-summary]').textContent=seriesSummary(s);
   const chip=panel.querySelector('.route-meta .chip:last-child');chip.textContent=formatStatus(overall);chip.className='chip '+rating(overall);
@@ -440,7 +440,7 @@ async function exportCompatibleCopy() {
   const {backup,removed}=compatibleCopy(parseFile(await file.text()));
   if (!input.isConnected || input.files[0]!==file) return;
   downloadBackup(backup,file.name.replace(/\.json$/i,'')+'-v013-copy.json');
-  toast('v0.1.3 copy generated. Omitted '+removed.progress+' newer records and '+removed.favorites+' newer favorites.');
+  toast('v0.1.3 copy generated. Omitted '+countLabel(removed.progress,'newer record')+' and '+countLabel(removed.favorites,'newer favorite')+'.');
  } catch(err) {toast('Copy rejected: '+err.message);}
 }
 async function importData() {
@@ -456,14 +456,14 @@ async function importData() {
   const action = merge ? 'Merge' : 'Replace';
   const effect = merge ? 'Incoming recorded statuses win even when older. Unknown does not erase an existing record. Other records and your preferences are kept. New favorites are appended.'
                        : 'The file replaces your history, favorite order and preferences. A missing route preference uses MCU Release Order.';
-  if (!window.confirm(`${action} your saved history with ${accepted} status records? ${effect}`)) return;
+  if (!window.confirm(`${action} your saved history with ${countLabel(accepted,'status record')}? ${effect}`)) return;
   const hadUndo=!!undoTransaction;
   await queueWrite(()=>{
    if (!input.isConnected || input.files[0]!==file || document.getElementById('merge-backup').checked!==merge) return;
    persist(merge ? mergeBackup(state,clean) : clean);
    undoTransaction=null;lastWatchFeedback='';uiGeneration++;
    render();
-   toast(`Backup ${merge?'merged':'restored'}: ${accepted} records.${hadUndo?' Previous Undo cleared.':''}`);
+   toast(`Backup ${merge?'merged':'restored'}: ${countLabel(accepted,'record')}.${hadUndo?' Previous Undo cleared.':''}`);
   });
  } catch(err) { toast('Import rejected: ' + err.message); }
 }
@@ -589,7 +589,10 @@ function handleChange(control,value=control.value,checked=control.checked){
 document.addEventListener('input',evt=>{
  if(evt.target.dataset.filter!=='search')return;
  uiGeneration++;ui.filters.search=evt.target.value;
- const resultsNode=app.querySelector('#results');resultsNode.innerHTML=results();applyAccess(resultsNode);
+ const resultsNode=app.querySelector('#results'),previous=resultsNode.querySelector('[data-result-count]').textContent;
+ resultsNode.innerHTML=results();applyAccess(resultsNode);
+ const count=resultsNode.querySelector('[data-result-count]').textContent;
+ if(count!==previous)announce(count);
 });
 document.addEventListener('keydown',evt=>{
  if(evt.repeat && (evt.key==='Enter'||evt.key===' ') && evt.target.closest('[data-action="watch-next"],[data-action="row-watch"],[data-action="season-next"],[data-action="episode-toggle"]')){evt.preventDefault();return;}

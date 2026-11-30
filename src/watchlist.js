@@ -7,6 +7,11 @@ export const continuityLabels = {
  legacy:'Legacy film', 'legacy-tv':'Legacy TV · continuity debated'
 };
 export const kinds = {movie:'Movie',series:'Series',special:'Special'};
+export const countLabel=(count,noun)=>count+' '+noun+(count===1?'':'s');
+export function normalizeSearchText(text) {
+ return text.trim().toLocaleLowerCase('en-US').replace(/['‘’]/gu,'')
+  .replace(/[‐‑‒–—−]/gu,'-').replace(/\s+/gu,' ');
+}
 export const emptyFilters=()=>({search:'',kind:'all',continuity:'all',watch:'all',scope:'all',sort:'order',hide:false});
 export const titleRow = t => ({id:t.id,titleId:t.id,season:null,release:t.release});
 const catalogOrder=CATALOG.map(titleRow).sort((a,b)=>a.release.localeCompare(b.release)||a.id.localeCompare(b.id));
@@ -27,7 +32,8 @@ export function rowStatus(state,row) {
  return stats.notStarted===stats.total?'not-started':'unknown';
 }
 export function filterRows(state,rows,filters) {
- const term=filters.search.trim().toLocaleLowerCase('en-US');
+ const term=normalizeSearchText(filters.search);
+ if (!term && filters.search.trim()) return [];
  const result=rows.filter(row=>{
   const t=BY_ID.get(row.titleId);
   if (filters.kind!=='all' && filters.kind!==t.kind) return false;
@@ -38,7 +44,7 @@ export function filterRows(state,rows,filters) {
    if (filters.hide && status==='watched' || filters.watch!=='all' && filters.watch!==status) return false;
   }
   const haystack=t.title+' '+row.release.slice(0,4)+' '+continuityLabels[t.continuity]+(row.season?' season '+row.season:'');
-  return !term || haystack.toLocaleLowerCase('en-US').includes(term);
+  return !term || normalizeSearchText(haystack).includes(term);
  });
  const byTitle=(a,b)=>BY_ID.get(a.titleId).title.localeCompare(BY_ID.get(b.titleId).title,'en');
  const progress=row=>{const s=rowStats(state,row);return BY_ID.get(row.titleId).upcoming?0:s.watched/s.total;};
