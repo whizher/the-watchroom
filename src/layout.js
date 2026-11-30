@@ -67,7 +67,7 @@ export function nextSection(state,route,selection=recommend(state,route)) {
  <div class="next-actions">${unit?`<button class="button primary" data-action="watch-next" data-id="${unit.id}" aria-label="Mark ${e(name)} watched">${icon('check')}Mark watched</button>
  <button class="button secondary" data-action="open-unit" data-id="${unit.titleId}" data-unit="${unit.id}" aria-label="Open ${e(name)} details">Details</button>
  <button class="jump" data-action="jump" data-id="${unit.titleId}" data-unit="${unit.id}" data-row="${unit.stepId}">Jump to entry</button>`:kind==='empty'?'<button class="button secondary" data-action="catalog">Browse full catalog</button>':''}</div>
- ${unit?'<div class="jump-notice" data-jump-notice hidden><span>This entry is hidden by your search or filters.</span> <button class="plain-link" data-action="reveal-entry">Clear blocking filters and jump</button></div>':''}</section>`;
+ ${unit?'<div class="jump-notice" data-jump-notice hidden><span>This entry is hidden by your search or filters.</span> <button class="plain-link" data-action="reveal-entry">Clear filters hiding this entry</button></div>':''}</section>`;
 }
 export function listTools(routes,route,ui,readOnly) {
  const f=ui.filters;

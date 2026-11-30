@@ -31,17 +31,17 @@ export function settingsPage(state,routes,selected,reduceMotion) {
  <section class="settings-group"><h2>Viewing preferences</h2><div class="settings-body">
  ${routePicker(routes,selected)}<label class="switch"><input type="checkbox" data-setting="spoilers" ${state.settings.spoilers?'':'checked'}> Spoiler protection</label>
  <p class="page-note">Recommendations always use spoiler-free tracking information.</p></div></section>
- <section class="settings-group" aria-labelledby="backups-heading"><h2 id="backups-heading">Data and backups</h2><div class="settings-body"><p>History stays in this browser. A JSON backup transfers your progress, favorites and preferences to another device.</p>
+ <section class="settings-group" aria-labelledby="backups-heading"><h2 id="backups-heading">Data and backups</h2><div class="settings-body"><p>History is stored in this browser at this web address. ChatGPT Sites and GitHub Pages each keep their own history. Use a complete JSON backup to transfer progress, favorites and preferences between them or to another device.</p>
  <div><button class="button secondary" data-action="export">Export complete JSON backup</button></div>
- <details class="restore" data-disclosure="restore"><summary>Restore a backup</summary><p><strong>Replace</strong> restores the file’s history, favorites in order and preferences. An older file without a route choice uses MCU Release Order.</p>
+ <details class="restore" data-disclosure="restore"><summary>Restore a backup</summary><p><strong>Replace</strong> overwrites this address’s history, ordered favorites and preferences with the file’s contents. An older file without a route choice uses MCU Release Order.</p>
  <p><strong>Merge</strong> keeps local preferences and favorite order, then appends new favorites. Incoming recorded statuses win even when older. Other records survive. An incoming Unknown leaves an existing record intact.</p>
  <label>JSON backup file<input id="import-file" class="file-input" type="file" accept=".json,application/json"></label>
  <label class="switch"><input id="merge-backup" type="checkbox"> Merge with existing history</label>
  <button class="button secondary" data-action="import">Validate and import</button></details>
- <details class="legacy-copy" data-disclosure="legacy"><summary>Copy for v0.1.3</summary><p>Keep your complete backup. Select it to create a separate older-version copy. The copy omits progress and favorites for I Am Groot and X-Men Origins: Wolverine, the preferred route and the welcome preference.</p>
+ <details class="legacy-copy" data-disclosure="legacy"><summary>Copy for v0.1.3</summary><p>Use a complete backup for transfers between current versions. Keep that file and select it here to create a separate copy for v0.1.3. The copy omits progress and favorites for I Am Groot and X-Men Origins: Wolverine, the preferred route and the welcome preference.</p>
  <label>Complete backup file<input id="legacy-file" class="file-input" type="file" accept=".json,application/json"></label>
  <button class="button secondary" data-action="legacy-copy">Create v0.1.3 copy</button></details></div></section>
- <section class="settings-group"><h2>About</h2><div class="settings-body"><p><strong>The Watchroom v0.2.0</strong> · Catalog reviewed <time datetime="${CATALOG_REVIEWED}">${reviewed}</time>.</p>
+ <section class="settings-group"><h2>About</h2><div class="settings-body"><p><strong>The Watchroom v0.2.1</strong> · Catalog reviewed <time datetime="${CATALOG_REVIEWED}">${reviewed}</time>.</p>
  <p class="page-note">Editing requires browser storage and Web Locks to protect changes across tabs. When another tab saves, reload before editing or exporting. For a downgrade, retain your complete backup.</p>
  <details data-disclosure="sources"><summary>Catalog sources</summary><p>Release dates follow US premieres. Story chronology is approximate and preparation routes are editorial selections.</p>
  <ul class="source-list">${CONTENT_SOURCES.map(s=>`<li><a href="${e(s.url)}" target="_blank" rel="noopener noreferrer">${e(s.label)}</a></li>`).join('')}</ul></details>

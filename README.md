@@ -1,8 +1,8 @@
 # The Watchroom — MCU Watch Tracker
 
-The Watchroom is a spoiler-conscious Marvel watchlist. It offers eight viewing routes, episode tracking, a personal list and local JSON backups. Version 0.2.0, Watchlist First, contains 88 titles, 48 television seasons and 562 stable tracking IDs. Of these, 560 are released viewing entries and 345 count toward released-core completion. New visitors start with empty viewing history.
+The Watchroom is a spoiler-conscious Marvel watchlist. It offers eight viewing routes, episode tracking, a personal list and local JSON backups. Version 0.2.1, Experience Refinement, contains 88 titles, 48 television seasons and 562 stable tracking IDs. Of these, 560 are released viewing entries and 345 count toward released-core completion. New visitors start with empty viewing history.
 
-This portable source matches the public application in ChatGPT Sites version 6, commit `d4394f250c3c1b721c3f56c2684296c7488e636b`. The release manifest lists the SHA-256 digest of each public file. [Current Sites release](https://whizr-watchroom-mcu.joseeragnvindr.chatgpt.site/)
+This candidate builds on GitHub release `4c37d33a4ea5d0a3aa441a200303e67a6d5f7619` and ChatGPT Sites version 6. The release manifest records the baseline commits and the SHA-256 digest of every candidate application file. [Current Sites release](https://whizr-watchroom-mcu.joseeragnvindr.chatgpt.site/)
 
 ## Run locally
 
@@ -13,11 +13,11 @@ npm test
 npm run preview
 ```
 
-Open `http://127.0.0.1:8765/the-watchroom/`. The first command builds the site and runs the 48 release regressions plus four portability checks. The preview server binds to loopback. No dependency installation is needed. To build the 14-file distributable on its own, run `npm run build`. Serve the contents of `dist/` from a static HTTPS host. HTTP on loopback is suitable for local development. Opening the HTML directly from a file bypasses the web origin and module-loading behavior that the application needs.
+Open `http://127.0.0.1:8765/the-watchroom/`. The first command builds the site and runs the release, portability and experience-refinement regressions. The preview server binds to loopback. No dependency installation is needed. To build the 14-file distributable on its own, run `npm run build`. Serve the contents of `dist/` from a static HTTPS host. HTTP on loopback is suitable for local development. Opening the HTML directly from a file bypasses the web origin and module-loading behavior that the application needs.
 
 ## Using the watchlist
 
-Choose the preferred route on Watchlist or in Settings. Full catalog shows all 88 titles independently of that preference. Search, Hide watched and the additional filters apply to the displayed list. Route order is the default. Next up prioritizes explicitly active viewing and reliable recorded activity. Earlier unconfirmed gaps stay visible. My List uses ordered favorites, and removing a title preserves its history.
+Choose the preferred route on Watchlist or in Settings. Full catalog shows all 88 titles independently of that preference. Search, Hide watched and the additional filters apply to the displayed list. Route order is the default. Next up prioritizes explicitly active viewing and reliable recorded activity. Earlier unconfirmed gaps stay visible. The Up next marker identifies the recommended row. If filters hide it, Jump offers to clear only the filters hiding that entry. My List uses ordered favorites, and removing a title preserves its history.
 
 Choose Unknown, Not started, In progress, Paused or Watched. Unknown is represented by the absence of a progress record. Undo restores the precise records from the last eligible watch edit in this session. Stats shows confirmed watches and recorded-history coverage for the selected route, all released core entries and the full released catalog. The archived X-Men ’97 slot remains available for compatibility.
 
@@ -30,7 +30,7 @@ Browser storage belongs to an origin, defined by its protocol, host and port. Bo
 3. Choose **Replace** to reproduce the file’s history, ordered favorites and preferences. Choose **Merge** to keep unrelated local records and local preferences. In a merge, incoming explicit records win conflicts even when older, incoming Unknown retains an existing record, and newly encountered favorites append in file order.
 4. Confirm, reload and check a familiar title and My List. Subsequent viewing stays local to each address until the next manual transfer. Keep a complete backup of both histories before reconciling two active copies.
 
-**Copy for v0.1.3** produces a separate downgrade file. For transfers between two v0.2.0 addresses, use the complete export to retain optional titles and newer preferences. Readable history can still be exported if Web Locks is unavailable. The application pauses writes when it cannot protect them across tabs or read the existing saved bytes.
+**Copy for v0.1.3** produces a separate downgrade file. For transfers between v0.2.0 and v0.2.1 addresses, use the complete export to retain optional titles and newer preferences. Readable history can still be exported if Web Locks is unavailable. The application pauses writes when it cannot protect them across tabs or read the existing saved bytes.
 
 ## Repository structure
 

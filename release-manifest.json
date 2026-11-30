@@ -1,21 +1,25 @@
 {
-  "productVersion": "0.2.0",
-  "sitesVersion": 6,
-  "sourceCommit": "d4394f250c3c1b721c3f56c2684296c7488e636b",
+  "productVersion": "0.2.1",
+  "status": "development candidate",
+  "baseline": {
+    "githubCommit": "4c37d33a4ea5d0a3aa441a200303e67a6d5f7619",
+    "sitesVersion": 6,
+    "sitesCommit": "d4394f250c3c1b721c3f56c2684296c7488e636b"
+  },
   "sha256": {
     "index.html": "d71108df36c971ad3bc080bfe5118b9c14203fe8aeb839490e31b4eef6904daf",
-    "src/app.js": "ad8f55d5499efda1884701d6bd4e5bb1c129a1231f02fc9d46b33c97250dd1d6",
+    "src/app.js": "479285a0a6499a7c83469a199a513236b5a7200d2fb8e776b2571e690885ea2a",
     "src/catalog.js": "820e7110cae3e40862fd912204ca96a7d157684ff4f3b6f3fb1cf2c6e6ed6d4a",
     "src/compatibility.js": "6ff0e72e1e88861c38fd53dd484fee85e8700dcf58a88c0c3c8a3a50161745c6",
     "src/episodes.js": "6d6c0ec4221066b5e97c105e83d9e5f3a5e2395b15e59109c46ed2e49144c39a",
-    "src/layout.js": "eb49be56c5779aeed70a0b1bdd47ddf193ed2baa4919e9caf1a040b734281cca",
+    "src/layout.js": "3897841d19bda8fcdb10c0a033a110702e2e2c57e842afec1d958b996b1d475b",
     "src/library-catalog.js": "23e13823be2aedce9107c2fed36e5690cf472be7c8c7423b3897720068401ebe",
     "src/list-rows.js": "452da36465773f089c78175fa50712bedd9dbbfc40baaede94e2005d751bb310",
     "src/model.js": "1240afec5e8d0492e470376ecc3f51b08eba0b78463c9ead4caaac7d5bd27bb4",
-    "src/secondary-pages.js": "874831b98b947b02438c639e98bdecb372d2f0775375dd0670a93ef6a6ce651a",
+    "src/secondary-pages.js": "c11159cadcd60f5a2dd03fad804ddb95316e933a67ceb48dc5742c6c3a35c8d0",
     "src/transactions.js": "90a04812eab935f2c37a95b1317b88da4708bd1080c7294d72d04f96fa6d029e",
     "src/viewing.js": "fb701b32fe3b9e06d3d9aef8131f4d93329b59dc2486851cc4fd3813964b7b9d",
     "src/watchlist.js": "3ed279071a04247a1d0e0c699677771b28095103ad6f656054085a67ac14b2be",
-    "styles.css": "814a6ca326f0f28b30cdced41069104b29cd3db344d3674e7dc97d5d538ecd30"
+    "styles.css": "5044c47b09d831df69c89377fa36ab85dae6e29f65903a36a1ea83c7585f2aa7"
   }
 }

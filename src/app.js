@@ -46,7 +46,7 @@ function listCaption(count) {
 }
 function noResults() {
  if(ui.view==='my-list')return state.favorites.length?'All saved titles are hidden. Turn off Hide watched to see them.':'Your list is empty. Save a title using its bookmark.';
- return ui.catalog||selectedRoute().steps.length?'No matching entries. Try another search or clear the filters.':'Your route is empty. Save titles from the full catalog.';
+ return ui.catalog||selectedRoute().steps.length?'No entries match your search or filters.':'Your route is empty. Save titles from the full catalog.';
 }
 function results(route=selectedRoute(),selection=recommend(state,route)) {
  const rows=visibleRows(),recommendedId=recommendedRowId(selection.unit,ui.catalog);
@@ -607,7 +607,7 @@ function handleClick(action,id,value,target) {
  if(action==='undo')return undoLast();
  if(action==='season-watched'||action==='season-unknown'){
   const season=Number(target.dataset.season),reset=action==='season-unknown';
-  return changeWatch(episodeUnits(BY_ID.get(id),season),reset?'unknown':'watched','Season '+season+(reset?' reset to Unknown.':' marked watched.'));
+  return changeWatch(episodeUnits(BY_ID.get(id),season),reset?'unknown':'watched',BY_ID.get(id).title+' · Season '+season+(reset?' reset to Unknown.':' marked watched.'));
  }
  if(action==='detail-toggle')return toggleEditors();
  if(action==='export')return exportData();
