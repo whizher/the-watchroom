@@ -16,4 +16,4 @@ For the focused v0.2.1 browser checks, open `/qa/watchlist.html?candidate=/the-w
 
 ## Verification boundaries
 
-Localhost and the IPv4 loopback address are secure contexts in the tested Chromium browser. Public GitHub Pages HTTPS, repository Actions permissions, actual native download/file selection on the future address, and physical-device behavior require a published site or separate device acceptance. Treat synthetic browser tests and hosted/native checks as separate results.
+Localhost and the IPv4 loopback address are secure contexts in the tested Chromium browser. Check public HTTPS and Actions against the actual release. Native hosted file selection and download need a disposable browser with access to that host. Physical-device and assistive-technology checks need the relevant device. Treat synthetic browser tests and hosted/native checks as separate results.
