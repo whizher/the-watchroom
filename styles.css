@@ -111,13 +111,12 @@ progress::-webkit-progress-bar { background:var(--panel3);border-radius:99px; } 
 .row-save,.row-check { flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:.45rem;color:var(--muted); }
 .row-save[aria-pressed="true"] { color:var(--gold); }.row-save .glyph { width:1.3rem;height:1.3rem; }
 .row-check .check-box { display:grid;place-items:center;width:1.35rem;height:1.35rem;border:1.5px solid var(--control);border-radius:.3rem; }
-.row-poster { position:relative;display:inline-flex;flex:none; }
-.row-marker { position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;
- background:var(--panel);color:var(--gold);border:1px solid var(--gold);border-radius:.25rem;padding:0 .16rem;font-size:.66rem;font-weight:750;line-height:1.35; }
+.row-marker { display:inline-block;vertical-align:middle;margin-inline-start:.4rem;padding:.08rem .3rem;
+ color:var(--gold);border:1px solid currentColor;border-radius:.25rem;font-size:.7rem;line-height:1.2;letter-spacing:0;white-space:nowrap; }
 .watch-row.recommended>.row-main { background:var(--panel);box-shadow:inset 2px 0 var(--gold); }
-.watch-row.completed .row-poster .art { filter:grayscale(.88); }
+.watch-row.completed .row-main>.art { filter:grayscale(.88); }
 .row-check[data-unit] .check-box { width:100%;height:auto;min-height:2rem;padding:.1rem;border-radius:.35rem; }
-.watch-next-label { max-width:4.5ch;line-height:1.05;text-align:center; }
+.watch-next-label { width:100%;line-height:1.1;text-align:center; }
 .jump-notice { grid-column:1/-1;color:var(--muted);font-size:.85rem; }
 .row-check.done { color:var(--good); }.row-check.done .check-box { border-color:var(--good); }
 .guide,.about-route { margin-top:.6rem;color:var(--muted);font-size:.83rem; }.guide summary,.about-route summary { display:list-item;width:fit-content;min-height:28px;padding:.2rem 0; }.guide p,.about-route p { max-width:55rem;margin:.2rem 0 .5rem; }
@@ -194,6 +193,8 @@ progress::-webkit-progress-bar { background:var(--panel3);border-radius:99px; } 
  .overview>div:first-child {display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
  .current-route {display:block;font-size:.82rem;max-width:50%;text-align:right}
  .next-text .gap {font-size:.8rem}
+ /* Reserve the second metadata line while tracking in an expanded row. */
+ .row-title[aria-expanded="true"] [data-row-meta] { min-height:2lh; }
 }
 
 .page-intro,.page-note,.my-list-heading p { color:var(--muted);font-size:.9rem;line-height:1.55; }

@@ -446,7 +446,7 @@ async function refinement(){
  same(d.activeElement.dataset.id,'daredevil:s1:e6','Full catalog jumps into exact season and episode');
  await click(action('jump'));same(d.activeElement.dataset.id,'daredevil:s1:e6','Already-expanded Jump');
  await click(selected().querySelector(action('inline-advanced','daredevil')));await click(selected().querySelector(action('season-watched','daredevil')));
- check(!selected()||selected().dataset.row!=='jessica-jones' || el('#next-heading').textContent.includes('Jessica'),'One consistent recommendation after bulk watch');
+ same(selected().dataset.row,'jessica-jones','Bulk watch points to the next model title');same(el('#next-heading').textContent,'Jessica Jones · S1 E1','Heading and row agree');
  await click('.feedback-line '+action('undo'));same(saved().progress,synthetic().progress,'Bulk Undo exact');
  await choose(action('preferred-route'),'infinity');same(selected()?.dataset.row,undefined,'Active filters keep an out-of-scope recommendation hidden');
  await click(action('clear-filters'));same(selected().dataset.row,el(action('jump')).dataset.row,'Changed route selects the model row');
@@ -454,6 +454,19 @@ async function refinement(){
  check(el('.row-title',movie)&&el('.row-save',movie)&&el('.row-check',movie).getAttribute('aria-disabled')==='false','Completed movie remains interactive');
  check(el('[data-row-meta]',movie).textContent.includes('Watched'),'Completion has a text label');await click('.feedback-line '+action('undo'));
  check(!movie.classList.contains('completed'),'Undo restores ordinary row style');fit();
+ await click(action('row-watch','iron-man'));
+ const fromPeer=synthetic();w.localStorage.setItem(key,JSON.stringify(fromPeer));
+ w.dispatchEvent(new w.StorageEvent('storage',{key,newValue:raw()}));
+ same(selected().dataset.row,'daredevil:s1','External history refreshes the marker');same(el('#next-heading').textContent,'Daredevil · S1 E6','External resume target');
+ same(el('.feedback-line '+action('undo')).getAttribute('aria-disabled'),'true','External edit invalidates Undo');
+ const peerBytes=raw();await click(action('watch-next'));same(raw(),peerBytes,'Refreshing the display preserves the stale-write guard');
+ await start(360,current,synthetic());await click(action('catalog'));query('Agents of S.H.I.E.L.D.');
+ await click(action('expand-row','agents-of-shield'));await click(action('expand-season','agents-of-shield')+'[data-season="1"]');
+ const episode=el(action('episode-toggle','agents-of-shield:s1:e1'));episode.scrollIntoView({block:'center'});settle();
+ const top=episode.getBoundingClientRect().top;episode.focus({preventScroll:true});
+ await click(episode);same(d.activeElement,episode,'Expanded episode retains focus');
+ check(Math.abs(episode.getBoundingClientRect().top-top)<1,'Changing Unknown to watched keeps the long-list target in place');
+ await click(episode);check(Math.abs(episode.getBoundingClientRect().top-top)<1,'Returning to Unknown keeps the same target');
  line('PASS refinement: search variants and grammar, announcements, recommendation, exact reveal, scope, compact controls, completion and Undo');
 }
 async function main(){

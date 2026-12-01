@@ -45,8 +45,8 @@ export function listRow(state,row,ui,undo,order=null,recommendedId=null) {
  const orderButtons=order?`<div class="order-tools"><button class="order-button" data-action="move-up" data-id="${t.id}" aria-disabled="${order.first}" aria-label="Move ${e(t.title)} up">Move up</button>
  <button class="order-button" data-action="move-down" data-id="${t.id}" aria-disabled="${order.last}" aria-label="Move ${e(t.title)} down">Move down</button></div>`:'';
  return `<article class="watch-row${info.complete?' completed':''}${recommended?' recommended':''}" data-row="${row.id}"><div class="row-main">
- <span class="row-poster">${poster(t)}<span class="row-marker" id="${markerId}" ${recommended?'':'hidden'}>Up next</span></span>
- <button type="button" class="row-title" data-action="${action}" ${tags} ${titleAction}${recommended?' aria-describedby="'+markerId+'"':''}><strong>${e(t.title)}${series?icon('chevron'):''}</strong><span class="meta" data-row-meta>${e(info.meta)}</span></button>
+ ${poster(t)}
+ <button type="button" class="row-title" data-action="${action}" ${tags} ${titleAction}${recommended?' aria-describedby="'+markerId+'"':''}><strong>${e(t.title)}${series?icon('chevron'):''}<span class="row-marker" id="${markerId}" ${recommended?'':'hidden'}>Up next</span></strong><span class="meta" data-row-meta>${e(info.meta)}</span></button>
  ${checkControl}<button type="button" class="row-save" data-action="${order?'remove-favorite':'favorite'}" ${tags} aria-label="${e(saveLabel)}" aria-pressed="${favorite}" title="${e(saveLabel)}">${icon('bookmark')}</button></div>${orderButtons}
  ${series?`<div id="row-body-${row.id}" class="row-body">${rowBody(state,row,ui,undo)}</div>`:''}</article>`;
 }
