@@ -2,19 +2,23 @@
 
 ## Publication state
 
-The GitHub destination proposed for this release is the public repository `whizher/the-watchroom`, served at `https://whizher.github.io/the-watchroom/`. This package can be reviewed and tested offline. Repository creation, public source upload and GitHub Pages activation are separate owner-authorized steps. The existing ChatGPT Sites deployment is independent.
+The canonical repository is `whizher/the-watchroom`. GitHub Pages serves it under `/the-watchroom/`. The ChatGPT Site serves the same application at its root. Each host has its own release record and browser history. [GitHub Pages](https://whizher.github.io/the-watchroom/) · [ChatGPT Site](https://whizr-watchroom-mcu.joseeragnvindr.chatgpt.site/)
 
-## First publication after authorization
+## Deploying an approved release
 
-1. Recheck the destination name and account permissions. Create the approved public repository and upload the reviewed source tree to `main`. Start a fresh history from the reviewed ZIP. Do not mirror the historical Sites repository, old handoffs, test exports or screenshots.
-2. In **Settings → Pages → Build and deployment**, select **GitHub Actions**. The public Pages plan supports this arrangement with GitHub Free. Keep HTTPS enabled. [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub HTTPS settings](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https)
-3. Record the full GitHub commit approved for publication. In **Actions → Verify and publish GitHub Pages → Run workflow**, choose `main` and enter that commit. The workflow first checks the selected branch and SHA. A mismatch fails the run. Pull requests and ordinary pushes run verification only.
-4. The verification job builds the allowlisted `dist/` files, checks their hashes, and runs the complete Node regression suite. A successful manual run uploads that exact directory. The deploy job references the tested artifact, uses the `github-pages` environment and carries only Pages-write and identity-token permissions. No repository write token or custom secret is required in the application.
-5. After a successful launch, check anonymous HTTPS access at the proposed URL, the 14 file hashes, navigation and reload at `#stats`, Web Locks, and a two-way complete backup transfer in disposable browser profiles. Use the browser's actual download folder and file picker for the hosted acceptance check.
+1. Verify the candidate from a clean checkout. Compare the release manifest with both the root and project-path builds. Run the Node and browser checks. Save each host’s current release ID and application file hashes.
+2. Obtain owner approval for the merge. After merging, record the exact resulting `main` SHA and confirm its application files match the accepted candidate. A merge commit can have a different SHA.
+3. With authorization to publish that exact SHA, select `main` in **Actions → Verify and publish GitHub Pages → Run workflow** and enter the approved SHA. Pull requests to `main` and pushes to `main` run verification. The deploy job requires a successful manual run on `main` with a matching SHA.
+4. Deploy the identical application files to the existing ChatGPT Sites project only after approval for that host and its saved version. Record the assigned Sites version and full source commit. Keep previous versions available.
+5. After each publication, verify anonymous HTTPS access, all 14 checksums, navigation, Web Locks and synthetic viewing history. Use disposable profiles for native export and restore. Keep each host's smoke-test result with its release record.
+
+## Rollback
+
+For a v0.2.1 rollback, retain complete JSON backups from each address. Both v0.2.x versions understand the same catalog and backup format. The previous Pages source is `4c37d33a4ea5d0a3aa441a200303e67a6d5f7619`. After separate authorization, stage a revert through review, compare its built files with the v0.2.0 manifest, and publish the approved resulting `main` SHA. The previous Sites release is version 6, commit `d4394f250c3c1b721c3f56c2684296c7488e636b`. Restoring that version requires its own authorization. Verify hashes, local history and both addresses after recovery.
 
 ## Single source of truth
 
-After GitHub publication is approved, maintain application files in the reviewed GitHub repository. Change `index.html`, `styles.css` and `src/` once per release. Treat `dist/` as build output. Source fixtures for historical versions are frozen test inputs.
+Maintain application files in the reviewed GitHub repository. Change `index.html`, `styles.css` and `src/` once per release. Treat `dist/` as build output. Source fixtures for historical versions are frozen test inputs.
 
 For a future release, update its product metadata, tests and the public-file digest list. From the reviewed source state, `sha256sum index.html styles.css src/*.js` prints every current digest. Use the candidate’s previously recorded source commit for provenance, then record the final GitHub release SHA in the release record. A commit cannot embed its own final SHA. Run `npm test` and the browser checks before requesting approval.
 

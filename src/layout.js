@@ -54,8 +54,8 @@ const emptyLabels={empty:'My List is empty',upcoming:'Awaiting release',complete
 export function unitName(unit) {
  return BY_ID.get(unit.titleId).title+(unit.season?' · S'+unit.season+' E'+unit.id.split(':e').at(-1):'');
 }
-export function nextSection(state,route) {
- const {kind,unit,earlier}=recommend(state,route);
+export function nextSection(state,route,selection=recommend(state,route)) {
+ const {kind,unit,earlier}=selection;
  const title=unit && BY_ID.get(unit.titleId);
  const name=unit?unitName(unit):emptyLabels[kind];
  const explanation=reasons[kind]+(unit && kind!=='resume'?' '+(unit.status==='unknown'?'History unconfirmed.':formatStatus(unit.status)+'.'):'');
@@ -66,7 +66,8 @@ export function nextSection(state,route) {
  ${earlier?`<p class="gap">Earlier gap · <button class="plain-link" aria-label="Open earlier entry ${e(unitName(earlier))}" data-action="open-unit" data-id="${earlier.titleId}" data-unit="${earlier.id}">${e(earlier.season&&earlier.titleId===unit?.titleId ? 'S'+earlier.season+' E'+earlier.id.split(':e').at(-1) : unitName(earlier))}</button> (${e(formatStatus(earlier.status))})</p>`:''}</div>
  <div class="next-actions">${unit?`<button class="button primary" data-action="watch-next" data-id="${unit.id}" aria-label="Mark ${e(name)} watched">${icon('check')}Mark watched</button>
  <button class="button secondary" data-action="open-unit" data-id="${unit.titleId}" data-unit="${unit.id}" aria-label="Open ${e(name)} details">Details</button>
- <button class="jump" data-action="jump" data-id="${unit.titleId}" data-unit="${unit.id}" data-row="${unit.stepId}">Jump to entry</button>`:kind==='empty'?'<button class="button secondary" data-action="catalog">Browse full catalog</button>':''}</div></section>`;
+ <button class="jump" data-action="jump" data-id="${unit.titleId}" data-unit="${unit.id}" data-row="${unit.stepId}">Jump to entry</button>`:kind==='empty'?'<button class="button secondary" data-action="catalog">Browse full catalog</button>':''}</div>
+ ${unit?'<div class="jump-notice" data-jump-notice hidden><span>This entry is hidden by your search or filters.</span> <button class="plain-link" data-action="reveal-entry">Clear filters hiding this entry</button></div>':''}</section>`;
 }
 export function listTools(routes,route,ui,readOnly) {
  const f=ui.filters;
