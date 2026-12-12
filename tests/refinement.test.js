@@ -1,3 +1,4 @@
+import {BY_ID as frozen} from '../src/v021/library-catalog.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EMPTY} from '../src/model.js';
@@ -29,7 +30,8 @@ test('straight, curly, omitted apostrophes, equivalent dashes and whitespace mat
 test('normalization preserves periods, ampersands, unrelated punctuation and word boundaries',()=>{
  assert.equal(normalizeSearchText(' S.H.I.E.L.D. & + / '),'s.h.i.e.l.d. & + /');
  for(const term of ['xmen 97','x.men 97',"’","X-Men: 97"]){assert.deepEqual(matches(term),[],term);}
- assert.equal(matches('    ').length,88);
+ assert.equal(matches('    ').filter(id=>frozen.has(id)).length,88);
+ assert.equal(matches('    ').length,93);
  assert.deepEqual(matches('S.H.I.E.L.D.'),['agents-of-shield']);
 });
 

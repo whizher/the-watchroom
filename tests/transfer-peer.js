@@ -47,16 +47,15 @@ function click(selector){
 function nav(page){click('[data-action="nav"][data-value="'+page+'"]');}
 async function restore(blob){
   nav('settings');
-  if(!el('.restore').open)click('.restore summary');
+  if(!el('#import-tools').open)click('#import-tools summary');
   const input=el('#import-file'),transfer=new (win().DataTransfer)();
   transfer.items.add(new (win().File)([blob],'synthetic-transfer.json',{type:'application/json'}));
   input.files=transfer.files;
-  const confirm=win().confirm;
-  win().confirm=()=>true;
-  try {
-    click('[data-action="import"]');
-    await until(()=>!input.isConnected && !el('#app').hasAttribute('aria-busy'),'confirmed import');
-  } finally {win().confirm=confirm;}
+  el('#import-method').value='replace';
+  click('[data-review="import"]');
+  await until(()=>el('#import-tools [data-confirm]'),'replacement review');
+  click('#import-tools [data-confirm]');
+  await until(()=>!input.isConnected && !el('#app').hasAttribute('aria-busy'),'confirmed import');
 }
 function exportFile(){
   nav('settings');

@@ -1,3 +1,4 @@
+import {BY_ID as frozen} from '../src/v021/library-catalog.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EMPTY} from '../src/model.js';
@@ -6,7 +7,8 @@ import {baseRows,filterRows,emptyFilters,rowStatus} from '../src/watchlist.js';
 const state=EMPTY(),routes=routesFor(state),route=routes.find(r=>r.id==='defenders');
 test('route rows keep each curated stop and full catalog exposes all 88 titles independently',()=>{
  assert.deepEqual(baseRows(route,false).map(row=>row.id),route.steps.map(step=>step.id));
- const full=baseRows(route,true);assert.equal(new Set(full.map(r=>r.titleId)).size,88);
+ const all=baseRows(route,true);assert.equal(new Set(all.map(r=>r.titleId)).size,93);
+ const full=all.filter(r=>frozen.has(r.titleId));assert.equal(new Set(full.map(r=>r.titleId)).size,88);
  assert.equal(full.length,88);assert.ok(full.some(row=>row.titleId==='i-am-groot'));
  assert.equal(routes.length,8);
 });

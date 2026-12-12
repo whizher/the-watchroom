@@ -1,4 +1,4 @@
-import {ALL_UNIT_IDS} from './library-catalog.js';
+import {ALL_UNIT_IDS,BY_ID} from './library-catalog.js';
 import {EMPTY, STATES, STORAGE_KEY, statusOf, validateBackup} from './model.js';
 
 export class StaleWriteError extends Error {}
@@ -39,15 +39,15 @@ export function openStorage(getStorage) {
   lastStored=backend.getItem(STORAGE_KEY);
   if (lastStored!==null) {
    const saved=JSON.parse(lastStored);
-   const {skipped}=validateBackup(saved);
-   if (skipped || !Array.isArray(saved.favorites) || saved.favorites.some(id=>typeof id!=='string') ||
+   const {skipped}=validateBackup(saved,{forImport:true});
+   if (skipped || !Array.isArray(saved.favorites) || saved.favorites.some(id=>!BY_ID.has(id)) ||
     !saved.settings || typeof saved.settings!=='object' || Array.isArray(saved.settings) ||
     ('theme' in saved.settings && !['dark','light'].includes(saved.settings.theme)) ||
     ('spoilers' in saved.settings && typeof saved.settings.spoilers!=='boolean')) throw Error('Invalid local state.');
    state=saved;
   }
  } catch {
-  problem='Saved data could not be read. Local saving is paused to protect your history.';
+  problem='Saved data could not be read. Saving and export are paused. Keep this browser’s data. Reopen a compatible Watchroom at this same address to recover your history.';
  }
  function verifyRevision() {
    if (problem) throw Error(problem);
@@ -69,3 +69,6 @@ export function openStorage(getStorage) {
  };
 }
 
+
+// The expanded entry must not link against a cached, permissive v0.2.1 local opener.
+export {openStorage as openCheckedStorage};
