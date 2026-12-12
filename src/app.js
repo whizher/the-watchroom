@@ -1,13 +1,14 @@
+import {verifyCatalog,verifyReaders} from './catalog-guard.js';
 import {statistics, settingsPage, listDescription} from './secondary-pages.js';
 import {listRow, rowBody, describeRow} from './list-rows.js';
 import {seasonBlock, dialog, nextInRow, nextEpisodeLabel, episodeLabel, episodeSymbol, seasonSummary, seriesSummary, rating, undoButton as undoMarkup} from './episodes.js';
 import {escapeHTML as e, frame, pageFromHash, icon, routeSummary, nextSection, listTools} from './layout.js';
-import {countLabel, emptyFilters, baseRows, filterRows, blockingFilters, recommendedRowId, titleRow} from './watchlist.js';
-import {compatibleCopy} from './compatibility.js';
-import {openStorage, editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
+import {countLabel, displayName, emptyFilters, baseRows, filterRows, blockingFilters, recommendedRowId, titleRow} from './watchlist.js';
+import {mountReviews} from './backup-review.js';
+import {openCheckedStorage as openStorage, editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
 import {preferredRoute, recommend, routesFor, visibleFavorites, moveFavorite} from './viewing.js';
 import {BY_ID, episodeUnits, ARCHIVED_EPISODE} from './library-catalog.js';
-import {STORAGE_KEY, statusOf, titleStats, titleStatus, statsFor, formatStatus, validateBackup, mergeBackup, backupJSON} from './model.js';
+import {STORAGE_KEY, statusOf, titleStats, titleStatus, statsFor, formatStatus, backupJSON} from './model.js';
 
 const app=document.getElementById('app');
 const SPOILER_NOTES={
@@ -15,28 +16,44 @@ const SPOILER_NOTES={
  'avengers-endgame':'Tony Stark sacrifices himself to defeat Thanos.',
  'spider-man-no-way-home':'The world forgets Peter Parker after Doctor Strange’s final spell.'
 };
+if(app.dataset.catalog!=='tier-a') {
+ app.textContent='The page and catalog do not match. Keep your browser data and reload.';
+ throw Error('Incompatible page.');
+}
+try{
+ await verifyCatalog();
+ verifyReaders();
+}catch(error){
+ app.textContent='Incompatible catalog or backup reader. Keep this browser’s data and reload before editing.';
+ throw error;
+}
+const recovery=new URLSearchParams(location.search).get('recovery')==='1';
 const storage=openStorage(()=>window.localStorage);
 let lockManager;
 try { if (typeof navigator.locks?.request==='function') lockManager=navigator.locks; } catch { /* The browser can restrict access to its lock manager. */ }
-const storageProblem=storage.problem || (!lockManager?'Read-only mode. This browser cannot lock edits across tabs. You can browse and export history. To save changes, open Watchroom over HTTPS in a browser with Web Locks support.':'');
+const storageProblem=storage.problem || (recovery?'Recovery mode. Saving is paused. Export a complete backup here, then verify it before leaving this address.':'') || (!lockManager?'Read-only mode. This browser cannot lock edits across tabs. You can browse and export history. To save changes, open Watchroom over HTTPS in a browser with Web Locks support.':'');
 let state=storage.state;
 let undoTransaction=null;
 let lastWatchFeedback='';
 let externalNotice='';
 function persist(next) {
+ if(storageProblem)throw Error(storageProblem);
  if(externalNotice)throw new StaleWriteError(externalNotice);
  storage.write(next);state=next;
 }
 let focusReturn=null;
 let uiGeneration=0;
-const ui={view:pageFromHash(location.hash),sessionRoute:null,catalog:false,hideWatched:false,filters:emptyFilters(),filtersOpen:false,selected:null,details:false,expanded:new Set(),advanced:new Set()};
+const ui={view:recovery?'settings':pageFromHash(location.hash),sessionRoute:null,catalog:false,hideWatched:false,filters:emptyFilters(),filtersOpen:false,selected:null,details:false,expanded:new Set(),advanced:new Set()};
 function selectedRoute() {
  const id=ui.sessionRoute || preferredRoute(state);
  return routesFor(state).find(r=>r.id===id);
 }
+function activeFilters() {
+ return ui.catalog?ui.filters:{...ui.filters,collection:'all'};
+}
 function visibleRows() {
  if(ui.view==='my-list') return visibleFavorites(state,ui.hideWatched).map(id=>titleRow(BY_ID.get(id)));
- return filterRows(state,baseRows(selectedRoute(),ui.catalog),ui.filters);
+ return filterRows(state,baseRows(selectedRoute(),ui.catalog),activeFilters());
 }
 function rowOrder(index,len) {return ui.view==='my-list'?{first:index===0,last:index===len-1}:null;}
 function rowsHTML(rows,recommendedId=null) {return rows.map((r,i)=>listRow(state,r,ui,!!undoTransaction,rowOrder(i,rows.length),recommendedId)).join('');}
@@ -46,12 +63,22 @@ function listCaption(count) {
 }
 function noResults() {
  if(ui.view==='my-list')return state.favorites.length?'All saved titles are hidden. Turn off Hide watched to see them.':'Your list is empty. Save a title using its bookmark.';
+ if(ui.catalog && ui.filters.collection==='one-shots')return 'No matches in Marvel One-Shots.';
  return ui.catalog||selectedRoute().steps.length?'No entries match your search or filters.':'Your route is empty. Save titles from the full catalog.';
+}
+function emptyActions(route) {
+ if(!ui.catalog&&!route.steps.length)return '<button class="plain-link" data-action="browse-all">Browse full catalog</button>';
+ const f=activeFilters(), actions=[];
+ if(f.hide && filterRows(state,baseRows(route,ui.catalog),{...f,hide:false}).length)
+  actions.push('<button class="plain-link" data-action="show-watched">Show watched</button>');
+ if(f.collection!=='all')actions.push('<button class="plain-link" data-action="all-collections">All collections</button>');
+ if(!ui.catalog && f.search.trim())actions.push('<button class="plain-link" data-action="search-all">Search full catalog</button>');
+ return actions.join(' ')+' <button class="plain-link" data-action="clear-filters">Clear filters</button>';
 }
 function results(route=selectedRoute(),selection=recommend(state,route)) {
  const rows=visibleRows(),recommendedId=recommendedRowId(selection.unit,ui.catalog);
  return `<div class="list-caption">${listCaption(rows.length)}</div><div class="watch-rows">${rowsHTML(rows,recommendedId)}</div>
- <div class="empty" ${rows.length?'hidden':''}>${e(noResults())} <button class="plain-link" data-action="${!ui.catalog&&!route.steps.length?'browse-all':'clear-filters'}">${!ui.catalog&&!route.steps.length?'Browse full catalog':'Clear filters'}</button></div>
+ <div class="empty" ${rows.length?'hidden':''}>${e(noResults())} ${rows.length?'':emptyActions(route)}</div>
  ${!ui.catalog?`<details class="about-route" data-disclosure="about-route"><summary>About this order</summary><p>${e(selectedRoute().description)}</p></details>`:''}`;
 }
 function toggleRow(target) {
@@ -85,7 +112,17 @@ function toggleInlineEditor(control) {
 }
 function updateJumpNotice() {
  const notice=app.querySelector('[data-jump-notice]');
- if(notice)notice.hidden=!!app.querySelector('.watch-row.recommended');
+ if(!notice)return;
+ notice.hidden=!!app.querySelector('.watch-row.recommended');
+ if(!notice.hidden){
+  const route=selectedRoute(),{unit}=recommend(state,route);
+  const row=baseRows(route,ui.catalog).find(r=>r.id===recommendedRowId(unit,ui.catalog));
+  if(row)notice.querySelector('[data-blockers]').textContent=hiddenReason(blockingFilters(state,row,activeFilters()));
+ }
+}
+function hiddenReason(blocked){
+ const labels={collection:'Collection',search:'Search',kind:'Content type',scope:'Importance',hide:'Hide watched',watch:'Viewing status',continuity:'Continuity'};
+ return 'Hidden by '+blocked.map(k=>labels[k]).join(', ')+'.';
 }
 function jumpTo(reveal=false) {
  const route=selectedRoute(), {unit}=recommend(state,route);
@@ -93,12 +130,14 @@ function jumpTo(reveal=false) {
  const rowId=recommendedRowId(unit,ui.catalog);
  const row=baseRows(route,ui.catalog).find(r=>r.id===rowId);
  if(!row)return;
- const blocked=blockingFilters(state,row,ui.filters);
+ const blocked=blockingFilters(state,row,activeFilters());
  if(blocked.length && !reveal){
   const notice=app.querySelector('[data-jump-notice]');
+  const why=hiddenReason(blocked);
+  notice.querySelector('[data-blockers]').textContent=why;
   notice.hidden=false;
   notice.querySelector('button').focus({preventScroll:true});
-  announce('This entry is hidden by your search or filters.');
+  announce(why);
   return;
  }
  const defaults=emptyFilters();
@@ -178,11 +217,11 @@ function restoreControl(position) {
  app.querySelectorAll(position.selector)[position.index]?.focus({preventScroll:true});
 }
 function applyAccess(root) {
- if(!storageProblem)return;
+ if(!storageProblem && !externalNotice)return;
  const selectors=[...savingClicks].map(name=>'[data-action="'+name+'"]');
  selectors.push('[data-action="import"]','[data-action="unit-status"]','[data-setting]');
  if(ui.view==='settings')selectors.push('[data-action="preferred-route"]');
- if(storage.problem)selectors.push('[data-action="export"]');
+ if(storage.problem||externalNotice)selectors.push('[data-action="export"]');
  root.querySelectorAll(selectors.join(',')).forEach(n=>{n.disabled=true;});
 }
 function applyTheme(theme) {
@@ -200,6 +239,10 @@ function render() {
  updateJumpNotice();
  for(const name of openDetails){const el=app.querySelector('details[data-disclosure="'+CSS.escape(name)+'"]');if(el)el.open=true;}
  applyAccess(app);
+ if(ui.view==='settings')mountReviews(app,{
+  snapshot:()=>{if(externalNotice)throw new StaleWriteError(externalNotice);return storage.snapshot();},
+  queueWrite,commit:commitRestore,download:downloadBackup,toast,readOnly:!!(storageProblem||externalNotice)
+ });
  restoreControl(focus);
 }
 function refreshDialog() {
@@ -302,7 +345,10 @@ function refreshListProgress(ids) {
  });
  for(const node of existing.values())node.remove();
  const empty=app.querySelector('#results .empty');
- if(empty){empty.hidden=!!rows.length;if(!rows.length)empty.firstChild.textContent=noResults()+' ';}
+ if(empty){empty.hidden=!!rows.length;if(!rows.length){
+  if(ui.view==='watchlist')empty.innerHTML=e(noResults())+' '+emptyActions(route);
+  else empty.firstChild.textContent=noResults()+' ';
+ }}
  if(ui.view==='watchlist') {
   app.querySelector('#overview').innerHTML=routeSummary(state,route);
   app.querySelector('#recommendation').innerHTML=nextSection(state,route,selection);
@@ -332,7 +378,7 @@ function update(fn,message) {
 }
 function presentWatch(ids,message) {
  const id=ids[0],title=BY_ID.get(id.split(':')[0]);
- lastWatchFeedback=message || (id.includes(':s')?title.title+' · S'+id.split(':s')[1].replace(':e',' E'):title.title)+', '+formatStatus(statusOf(state,id))+'.';
+ lastWatchFeedback=message || (id.includes(':s')?displayName(title)+' · S'+id.split(':s')[1].replace(':e',' E'):displayName(title)) +', '+formatStatus(statusOf(state,id))+'.';
  if (ui.selected && ids.length===1 && BY_ID.get(ui.selected).kind==='series' && ids[0].startsWith(ui.selected+':')) {
   refreshEpisode(ids[0],lastWatchFeedback);
  } else {
@@ -464,54 +510,25 @@ function toggleEditors() {
 function downloadBackup(data,filename) {
  const url=URL.createObjectURL(new Blob([backupJSON(data)],{type:'application/json'}));
  const link=document.createElement('a');
- link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+ link.href=url;link.download=filename;document.body.append(link);
+ try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
 function exportData() {
- if(externalNotice)return toast(externalNotice);
- let latest;
- try {latest=storage.snapshot();} catch(err){return toast(err.message);}
- downloadBackup(latest,'mcu-watch-tracker-backup-'+new Date().toISOString().slice(0,10)+'.json');
- toast('Complete JSON backup generated. Keep this file somewhere safe.');
-}
-function parseFile(text) {
- try {return JSON.parse(text);} catch {throw Error('Malformed JSON. Choose an intact Watchroom backup file.');}
-}
-async function exportCompatibleCopy() {
- const input=document.getElementById('legacy-file'),file=input.files[0];
- if (!file) return toast('Select the complete backup file you want to keep.');
- if (file.size>2*1024*1024) return toast('Backup exceeds the 2 MB safety limit.');
  try {
-  const {backup,removed}=compatibleCopy(parseFile(await file.text()));
-  if (!input.isConnected || input.files[0]!==file) return;
-  downloadBackup(backup,file.name.replace(/\.json$/i,'')+'-v013-copy.json');
-  toast('v0.1.3 copy generated. Omitted '+countLabel(removed.progress,'newer record')+' and '+countLabel(removed.favorites,'newer favorite')+'.');
- } catch(err) {toast('Copy rejected: '+err.message);}
+  if(externalNotice)throw new StaleWriteError(externalNotice);
+  downloadBackup(storage.snapshot(),'watchroom-complete-'+new Date().toISOString().slice(0,10)+'.json');
+  toast('Complete backup generated. Check Downloads and keep this file.');
+ } catch(error) {toast(error.message);}
 }
-async function importData() {
- const input = document.getElementById('import-file');
- const file = input.files[0];
- const merge = document.getElementById('merge-backup').checked;
- if (!file) return toast('Select a JSON backup file first.');
- if (file.size > 2*1024*1024) return toast('Backup exceeds the 2 MB safety limit.');
- try {
-  const parsed = parseFile(await file.text());
-  if (!input.isConnected || input.files[0] !== file || document.getElementById('merge-backup').checked !== merge) return;
-  const {state:clean, accepted} = validateBackup(parsed, {forImport:true});
-  const action = merge ? 'Merge' : 'Replace';
-  const effect = merge ? 'Incoming recorded statuses win even when older. Unknown does not erase an existing record. Other records and your preferences are kept. New favorites are appended.'
-                       : 'The file replaces your history, favorite order and preferences. A missing route preference uses MCU Release Order.';
-  if (!window.confirm(`${action} your saved history with ${countLabel(accepted,'status record')}? ${effect}`)) return;
-  const hadUndo=!!undoTransaction;
-  await queueWrite(()=>{
-   if (!input.isConnected || input.files[0]!==file || document.getElementById('merge-backup').checked!==merge) return;
-   persist(merge ? mergeBackup(state,clean) : clean);
-   undoTransaction=null;lastWatchFeedback='';uiGeneration++;
-   render();
-   toast(`Backup ${merge?'merged':'restored'}: ${countLabel(accepted,'record')}.${hadUndo?' Previous Undo cleared.':''}`);
-  });
- } catch(err) { toast('Import rejected: ' + err.message); }
+function commitRestore(next,mode){
+ const hadUndo=!!undoTransaction;
+ persist(next);
+ undoTransaction=null;lastWatchFeedback='';uiGeneration++;
+ render();
+ app.querySelector('[data-review="import"]')?.focus();
+ toast((mode==='merge'?'Backup merged.':'Backup restored.')+(hadUndo?' Previous Undo cleared.':''));
 }
+
 let pendingWrites=0;
 function queueWrite(operation) {
  pendingWrites++;app.setAttribute('aria-busy','true');
@@ -563,7 +580,16 @@ document.addEventListener('click',evt=>{
 function handleClick(action,id,value,target) {
  if(action==='skip'){app.querySelector('main')?.focus();return;}
  if(action==='nav')return nav(value);
- if(action==='browse-all'){ui.catalog=true;ui.filters=emptyFilters();nav('watchlist');app.querySelector('#library-search')?.focus();return;}
+ if(action==='show-watched'||action==='all-collections'){
+  if(action==='show-watched')ui.filters.hide=false;else ui.filters.collection='all';
+  uiGeneration++;render();app.querySelector(action==='show-watched'?'[data-action="watch-hide"]':'[data-filter="collection"]')?.focus();
+  announceResults();return;
+ }
+ if(action==='search-all'||action==='browse-all'){
+  ui.catalog=true;
+  if(action==='search-all')ui.filters={...emptyFilters(),search:ui.filters.search};
+  else ui.filters={...emptyFilters(),collection:ui.filters.collection};
+  nav('watchlist');app.querySelector('#library-search')?.focus();return;}
  if(action==='scope-route'||action==='catalog'){uiGeneration++;ui.catalog=action==='catalog';render();return;}
  if(action==='filters'){ui.filtersOpen=!ui.filtersOpen;render();return;}
  if(action==='clear-filters'){
@@ -580,7 +606,7 @@ function handleClick(action,id,value,target) {
  if(action==='close'||action==='close-backdrop')return closeDialog();
  if(action==='move-up'||action==='move-down'){
   const next=moveFavorite(state,id,action==='move-up'?-1:1,ui.hideWatched);
-  if(next!==state)update(()=>next,BY_ID.get(id).title+' moved '+(action==='move-up'?'up.':'down.'));
+  if(next!==state)update(()=>next,displayName(BY_ID.get(id))+' moved '+(action==='move-up'?'up.':'down.'));
   return;
  }
  if(action==='remove-favorite'){
@@ -603,7 +629,6 @@ function handleClick(action,id,value,target) {
   update(s=>({...s,settings:{...s.settings,onboardingDismissed:true}}),'Getting-started guide dismissed.');
   app.querySelector('#library-search')?.focus({preventScroll:true});return;
  }
- if(action==='legacy-copy')return exportCompatibleCopy();
  if(action==='undo')return undoLast();
  if(action==='season-watched'||action==='season-unknown'){
   const season=Number(target.dataset.season),reset=action==='season-unknown';
@@ -611,7 +636,6 @@ function handleClick(action,id,value,target) {
  }
  if(action==='detail-toggle')return toggleEditors();
  if(action==='export')return exportData();
- if(action==='import')return importData();
 }
 document.addEventListener('change',evt=>{
  const control=evt.target;
@@ -625,11 +649,15 @@ document.addEventListener('change',evt=>{
 function handleChange(control,value=control.value,checked=control.checked){
  if(control.dataset.action==='hide-watched'){uiGeneration++;ui.hideWatched=control.checked;render();return;}
  if(control.dataset.action==='preferred-route'){const chosen=value;uiGeneration++;ui.catalog=false;ui.sessionRoute=null;return update(s=>({...s,settings:{...s.settings,preferredRoute:chosen}}),'Preferred route updated.');}
- if(control.dataset.action==='watch-hide'){uiGeneration++;ui.filters.hide=control.checked;render();return;}
- if(control.dataset.filter && control.dataset.filter!=='search'){uiGeneration++;ui.filters[control.dataset.filter]=control.value;render();app.querySelector('#results')?.classList.add('results-enter');return;}
+ if(control.dataset.action==='watch-hide'){uiGeneration++;ui.filters.hide=control.checked;render();announceResults();return;}
+ if(control.dataset.filter && control.dataset.filter!=='search'){uiGeneration++;ui.filters[control.dataset.filter]=control.value;render();app.querySelector('#results')?.classList.add('results-enter');announceResults();return;}
  if(control.dataset.setting==='spoilers'){return update(s=>({...s,settings:{...s.settings,spoilers:!checked}}));}
  if(control.dataset.setting==='light'){return setTheme(checked?'light':'dark');}
  if(control.dataset.action==='unit-status')return changeWatch([control.dataset.id],value);
+}
+function announceResults() {
+ const count=app.querySelector('[data-result-count]');
+ if(count)announce((activeFilters().collection==='one-shots'?'Marvel One-Shots, ':'')+count.textContent);
 }
 document.addEventListener('input',evt=>{
  if(evt.target.dataset.filter!=='search')return;
@@ -637,7 +665,7 @@ document.addEventListener('input',evt=>{
  const resultsNode=app.querySelector('#results'),previous=resultsNode.querySelector('[data-result-count]').textContent;
  resultsNode.innerHTML=results();applyAccess(resultsNode);updateJumpNotice();
  const count=resultsNode.querySelector('[data-result-count]').textContent;
- if(count!==previous)announce(count);
+ if(count!==previous)announceResults();
 });
 document.addEventListener('keydown',evt=>{
  if(evt.repeat && (evt.key==='Enter'||evt.key===' ') && evt.target.closest('[data-action="watch-next"],[data-action="row-watch"],[data-action="season-next"],[data-action="episode-toggle"]')){evt.preventDefault();return;}

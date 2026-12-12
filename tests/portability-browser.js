@@ -53,11 +53,11 @@ async function run(){
   }
   const activity={
     schemaVersion:1,initialized:true,
-    progress:{thor:{status:'paused',source:'synthetic legacy record'},
+    progress:{'one-shot-the-consultant':{status:'watched',source:'Tier A fixture'},thor:{status:'paused',source:'synthetic legacy record'},
       'i-am-groot:s2:e5':{status:'watched',updatedAt:'2020-05-06T07:08:09.123Z'},
       'x-men-97:s2:e10':{status:'not-started',source:'synthetic compatibility slot'},
       'loki:s1:e4':{status:'watching',updatedAt:'2018-02-03T04:05:06Z'}},
-    favorites:['i-am-groot','thor','x-men-97'],settings:{theme:'light',spoilers:false,preferredRoute:'defenders',onboardingDismissed:true}
+    favorites:['i-am-groot','one-shot-item-47','thor','x-men-97'],settings:{theme:'light',spoilers:false,preferredRoute:'defenders',onboardingDismissed:true}
   };
   await reference.call('restore',new Blob([JSON.stringify(activity)],{type:'application/json'}));
   equal(await reference.call('state'),activity,'Reference state and fixture differ');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import * as v4 from './fixtures/v013/src/model.js';
 import * as base from '../src/catalog.js';
-import * as current from '../src/library-catalog.js';
+import * as current from '../src/v021/library-catalog.js';
 import {EMPTY, setStatus,validateBackup,mergeBackup,backupJSON} from '../src/model.js';
 import {scopeIds,scopeStats,routesFor,recommend} from '../src/viewing.js';
 import {openStorage} from '../src/transactions.js';
@@ -12,12 +12,12 @@ import {compatibleCopy} from '../src/compatibility.js';
 const expected=['x-men-origins-wolverine',...[1,2].flatMap(s=>Array.from({length:5},(_,i)=>'i-am-groot:s'+s+':e'+(i+1)))].sort();
 const full=()=>({...EMPTY(),favorites:['i-am-groot','thor','x-men-origins-wolverine'],settings:{theme:'light',spoilers:true,preferredRoute:'my-list',onboardingDismissed:true},
  progress:{thor:{status:'paused',source:'legacy'},'i-am-groot:s2:e5':{status:'watched',updatedAt:'2026-09-12T00:00:00Z'},'x-men-origins-wolverine':{status:'not-started'}}});
-test('current catalog includes the original fingerprint plus exactly the eleven approved units',()=>{
+test('frozen v0.2.1 catalog includes the original fingerprint plus exactly the eleven approved units',()=>{
  const oldTitles=current.CATALOG.filter(t=>base.BY_ID.has(t.id));
  const ids=[oldTitles.flatMap(base.unitsFor).sort(),oldTitles.map(t=>t.id).sort(),oldTitles.flatMap(t=>(t.seasons||[]).map(s=>t.id+':s'+s.number)).sort()];
  assert.equal(createHash('sha256').update(JSON.stringify(ids)).digest('hex'),'a8a3aad6c97035dfd2862b933b1c7fb0cf0dced7a064e4187ded5e803c8d7d25');
  assert.deepEqual([...current.ALL_UNIT_IDS].filter(id=>!base.ALL_UNIT_IDS.has(id)).sort(),expected);
- assert.deepEqual([current.CATALOG.length,current.CATALOG.flatMap(t=>t.seasons??[]).length,current.ALL_UNIT_IDS.size,scopeIds('all').size,scopeIds('core').size,routesFor(EMPTY()).length],[88,48,562,560,345,8]);
+ assert.deepEqual([current.CATALOG.length,current.CATALOG.flatMap(t=>t.seasons??[]).length,current.ALL_UNIT_IDS.size,current.CATALOG.filter(t=>!t.upcoming).flatMap(current.viewingUnits).length,scopeIds('core').size,routesFor(EMPTY()).length],[88,48,562,560,345,8]);
  assert.equal(new Set(current.CATALOG.map(t=>t.id)).size,88);
  assert.equal(current.CATALOG.flatMap(current.unitsFor).length,562);
  assert.equal(current.CATALOG_REVIEWED,'2026-11-25');

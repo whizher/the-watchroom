@@ -6,13 +6,16 @@ export const continuityLabels = {
  'mcu-shorts':'Optional MCU shorts', alternate:'Alternate universe',
  legacy:'Legacy film', 'legacy-tv':'Legacy TV · continuity debated'
 };
-export const kinds = {movie:'Movie',series:'Series',special:'Special'};
+export const kinds = {movie:'Movie',series:'Series',special:'Special',short:'Short'};
+export function displayName(t) {
+ return t.title==='Agent Carter' ? t.title+', '+kinds[t.kind].toLowerCase()+', '+t.year : t.title;
+}
 export const countLabel=(count,noun)=>count+' '+noun+(count===1?'':'s');
 export function normalizeSearchText(text) {
  return text.trim().toLocaleLowerCase('en-US').replace(/['‘’]/gu,'')
   .replace(/[‐‑‒–—−]/gu,'-').replace(/\s+/gu,' ');
 }
-export const emptyFilters=()=>({search:'',kind:'all',continuity:'all',watch:'all',scope:'all',sort:'order',hide:false});
+export const emptyFilters=()=>({search:'',collection:'all',kind:'all',continuity:'all',watch:'all',scope:'all',sort:'order',hide:false});
 export const titleRow = t => ({id:t.id,titleId:t.id,season:null,release:t.release});
 const catalogOrder=CATALOG.map(titleRow).sort((a,b)=>a.release.localeCompare(b.release)||a.id.localeCompare(b.id));
 export const baseRows=(route,catalog)=>catalog?catalogOrder:route.steps;
@@ -20,7 +23,7 @@ export const recommendedRowId=(unit,catalog)=>unit ? (catalog?unit.titleId:unit.
 // Evaluate each active condition separately so revealing a result preserves compatible filters and sort.
 export function blockingFilters(state,row,filters) {
  const defaults=emptyFilters();
- return ['search','kind','continuity','watch','scope','hide'].filter(key=>
+ return ['search','kind','continuity','watch','scope','hide','collection'].filter(key=>
   filters[key]!==defaults[key] && !filterRows(state,[row],{...defaults,[key]:filters[key]}).length);
 }
 export function rowStats(state,row) {
@@ -43,15 +46,16 @@ export function filterRows(state,rows,filters) {
  if (!term && filters.search.trim()) return [];
  const result=rows.filter(row=>{
   const t=BY_ID.get(row.titleId);
-  if (filters.kind!=='all' && filters.kind!==t.kind) return false;
+  if(filters.collection && filters.collection!=='all' && filters.collection!==t.collection) return false;
+  if(filters.kind!=='all' && filters.kind!==t.kind) return false;
   if (filters.continuity!=='all' && filters.continuity!==t.continuity) return false;
   if (filters.scope==='core' && t.optional || filters.scope==='optional' && !t.optional) return false;
   if ((filters.hide || filters.watch!=='all')) {
    const status=rowStatus(state,row);
    if (filters.hide && status==='watched' || filters.watch!=='all' && filters.watch!==status) return false;
   }
-  const haystack=t.title+' '+row.release.slice(0,4)+' '+continuityLabels[t.continuity]+(row.season?' season '+row.season:'');
-  return !term || normalizeSearchText(haystack).includes(term);
+  const metadata=t.title+' '+row.release.slice(0,4)+' '+continuityLabels[t.continuity]+(row.season?' season '+row.season:'');
+  return !term || normalizeSearchText(metadata+' '+(t.kind==='short'?'Short film Marvel One-Shots':kinds[t.kind])).includes(term);
  });
  const byTitle=(a,b)=>BY_ID.get(a.titleId).title.localeCompare(BY_ID.get(b.titleId).title,'en');
  const progress=row=>{const s=rowStats(state,row);return BY_ID.get(row.titleId).upcoming?0:s.watched/s.total;};
