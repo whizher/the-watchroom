@@ -7,7 +7,7 @@ import * as prior from '../src/v013/model.js';
 import {ALL_UNIT_IDS as units21,BY_ID as titles21} from '../src/v021/library-catalog.js';
 import {ALL_UNIT_IDS as units13,BY_ID as titles13} from '../src/v013/catalog.js';
 import {EMPTY,validateBackup,backupJSON} from '../src/model.js';
-import {openStorage} from '../src/transactions.js';
+import {openStorage} from './fixtures/c4-storage.js';
 import * as review from '../src/compatibility.js';
 
 const strict={forImport:true},carter='one-shot-agent-carter',consultant='one-shot-the-consultant',item='one-shot-item-47';

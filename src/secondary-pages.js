@@ -35,7 +35,7 @@ export function settingsPage(state,routes,selected,reduceMotion) {
  <section class="settings-group" aria-labelledby="backups-heading"><h2 id="backups-heading">Data and backups</h2><div class="settings-body"><p>History is stored in this browser at this web address. ChatGPT Sites and GitHub Pages each keep their own history. Use a complete JSON backup to transfer progress, favorites and preferences between them or to another device.</p>
  ${backupTools()}</div></section>
  <section class="settings-group"><h2>About</h2><div class="settings-body"><p><strong>The Watchroom · Tier A preview</strong> · Catalog reviewed <time datetime="${CATALOG_REVIEWED}">${reviewed}</time>.</p>
- <p class="page-note">Editing requires browser storage and Web Locks to protect changes across tabs. When another tab saves, reload before editing or exporting. For a downgrade, retain your complete backup.</p>
+ <p class="page-note">Saving requires IndexedDB and Web Locks. Earlier versions use a separate copy. Review any changes here. Keep a verified complete backup outside this browser and retain both files for a downgrade.</p>
  <details data-disclosure="sources"><summary>Catalog sources</summary><p>Release dates follow US premieres or the first US home release for One-Shots. Story chronology is approximate and preparation routes are editorial selections.</p>
  <ul class="source-list">${CONTENT_SOURCES.map(s=>`<li><a href="${e(s.url)}" target="_blank" rel="noopener noreferrer">${e(s.label)}</a></li>`).join('')}</ul></details>
  <p class="page-note">Independent fan-built tracker. Marvel titles and trademarks belong to their owners.</p></div></section>`;

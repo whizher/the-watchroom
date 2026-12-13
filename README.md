@@ -1,8 +1,8 @@
 # The Watchroom — MCU Watch Tracker
 
-**Unpublished Tier A candidate.** This branch adds five optional Marvel One-Shots to the accepted v0.2.1 Watchroom. No release number has been assigned. It has 93 titles, 48 seasons, 567 compatible IDs and eight routes. There are 565 released units, including 345 in released core. New visitors start with empty history. Read the [recovery gate](docs/tier-a-recovery.md) before evaluating a rollback.
+**Unpublished isolated-history candidate.** This branch adds five optional Marvel One-Shots to the accepted v0.2.1 Watchroom. No release number has been assigned. It has 93 titles, 48 seasons, 567 compatible IDs and eight routes. There are 565 released units, including 345 in released core. New visitors start with empty history. Read the [recovery gate](docs/isolated-history.md) before evaluating a rollback.
 
-The parent is GitHub `2a76959ae862c367dbb0583438910d8902508356`, corresponding to ChatGPT Sites version 7. The release manifest pins the candidate files. The original GitHub manifest is preserved in `docs/v021-manifest.json`.
+This work starts at Tier A commit `129adb398fde20725cfcd4e26ca5c474eac5fd15`. The protected public baseline is GitHub `2a76959ae862c367dbb0583438910d8902508356`, corresponding to ChatGPT Sites version 7. The release manifest pins the candidate files. The original GitHub manifest is preserved in `docs/v021-manifest.json`.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm test
 npm run preview
 ```
 
-Open `http://127.0.0.1:8765/the-watchroom/`. The first command builds the site and runs the release, portability and experience-refinement regressions. The preview server binds to loopback. No dependency installation is needed. To build the 21-file distributable on its own, run `npm run build`. Serve the contents of `dist/` from a static HTTPS host. HTTP on loopback is suitable for local development. Opening the HTML directly from a file bypasses the web origin and module-loading behavior that the application needs.
+Open `http://127.0.0.1:8765/the-watchroom/`. The first command builds the site and runs the release, portability and experience-refinement regressions. The preview server binds to loopback. No dependency installation is needed. Run `npm run build` to reproduce `dist/` and the separate read-only `fallback/`. Each has three files, including the generated HTML. Use the loopback preview and disposable profiles. Do not serve the source template directly. HTTP on loopback is suitable for local development. Opening the HTML directly from a file bypasses the web origin and module-loading behavior that the application needs.
 
 ## Using the watchlist
 
@@ -23,14 +23,14 @@ Choose Unknown, Not started, In progress, Paused or Watched. Unknown is represen
 
 ## Moving between addresses
 
-Browser storage belongs to an origin, defined by its protocol, host and port. Both copies use `mcu-watch-tracker:v1` and schema 1. The first visit at another address has a separate history. A complete JSON backup is the transfer format.
+Browser storage belongs to an origin, defined by its protocol, host and port. The expanded app stores history in IndexedDB `mcu-watch-tracker:history:v2`. It can read and explicitly copy a valid earlier `mcu-watch-tracker:v1` history, leaving the earlier key alone. Old tabs can keep editing that key. In Settings, review late changes before saving again. Portable backups still use schema 1. The first visit at another address has a separate history. A complete JSON backup is the transfer format.
 
 1. At the address holding the history, open **Settings → Data and backups → Export complete JSON backup**. Keep the downloaded file.
 2. At the other address, open **Settings → Data and backups → Restore a backup** and choose that file.
 3. Choose **Replace** to reproduce the file’s history, ordered favorites and preferences. Choose **Merge** to keep unrelated local records and local preferences. In a merge, incoming explicit records win conflicts even when older, incoming Unknown retains an existing record, and newly encountered favorites append in file order.
 4. Review additions, changes, losses and preferences. Back up the destination first. Confirm explicitly, reload and check a familiar title and My List. Subsequent viewing stays local to each address until the next manual transfer. Keep a complete backup of both histories before reconciling two active copies.
 
-**Copy for an older version** validates the source file and generates an intentionally incomplete v0.2.1 or v0.1.3 copy. Keep the original complete file. An older reader may reject an expanded save or hide favorite-only entries. Never clear storage. Read [the preservation procedure](docs/tier-a-recovery.md). Web Locks are required for editing. Unreadable data disables saving and local export.
+**Copy for an older version** validates the source file and generates an intentionally incomplete v0.2.1 or v0.1.3 copy. Keep the original complete file. An older reader may reject an expanded save or hide favorite-only entries. Never clear storage. Read [the preservation procedure](docs/isolated-history.md). Web Locks are required for editing. Unreadable data blocks saves. Export independently verified recovery files where available.
 
 ## Repository structure
 
@@ -39,7 +39,9 @@ Browser storage belongs to an origin, defined by its protocol, host and port. Bo
 | `index.html`, `styles.css`, `src/` | Canonical application source, both themes and the responsive interface |
 | `src/catalog.js`, `src/library-catalog.js` | Historical catalog, fixed routes, current additions, stable identifiers and source references |
 | `src/viewing.js`, `src/watchlist.js` | Recommendations, statistics, list ordering and filtering |
-| `src/model.js`, `src/transactions.js`, `src/compatibility.js` | Status validation, storage, exact Undo, merge and downgrade exports |
+| `src/model.js`, `src/transactions.js`, `src/compatibility.js` | Status validation, write locks, exact Undo, merge and downgrade exports |
+| `src/history.js`, `src/history-panel.js`, `src/reconcile.js` | Atomic saves, copy consent, paired comparisons and checkpoint recovery |
+| `src/epochs.js`, `src/portable.js` | Writer floor, ID mapping and bounded portable files |
 | `tests/` | Release regressions, synthetic schema fixtures, archived browser comparisons and portability tests |
 | `scripts/`, `release-manifest.json` | Static build, loopback preview and release checksums |
 | `.github/workflows/pages.yml` | Verification on push or pull request to main and manual publication of an approved commit |

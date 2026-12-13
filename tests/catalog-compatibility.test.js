@@ -6,7 +6,7 @@ import * as base from '../src/catalog.js';
 import * as current from '../src/v021/library-catalog.js';
 import {EMPTY, setStatus,validateBackup,mergeBackup,backupJSON} from '../src/model.js';
 import {scopeIds,scopeStats,routesFor,recommend} from '../src/viewing.js';
-import {openStorage} from '../src/transactions.js';
+import {openStorage} from './fixtures/c4-storage.js';
 import {compatibleCopy} from '../src/compatibility.js';
 
 const expected=['x-men-origins-wolverine',...[1,2].flatMap(s=>Array.from({length:5},(_,i)=>'i-am-groot:s'+s+':e'+(i+1)))].sort();

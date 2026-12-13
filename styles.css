@@ -246,3 +246,19 @@ progress::-webkit-progress-bar { background:var(--panel3);border-radius:99px; } 
 .review-output ul:empty {display:none}
 .file-review .button {max-width:100%}
 @media(max-width:520px){.review-output .button {width:100%}}
+
+/* Isolated history and recovery */
+.history-panel {border-top:2px solid var(--gold); margin-block:.7rem; overflow-wrap:anywhere}
+.history-panel .settings-body>* {min-width:0}
+.history-panel button, .review-shortcut {min-height:44px;white-space:normal;max-width:100%;margin-block:.25rem}
+.history-panel label {font-weight:650;display:grid;gap:.35rem;margin-bottom:.85rem}
+.history-panel select {display:block;width:100%;font-weight:400}
+.history-panel small {color:var(--muted);font-weight:400}
+.history-panel h3 {font-size:1rem;margin-block:.9rem .3rem}
+.history-panel ol,.history-panel ul {padding-left:1.3rem}
+.history-panel li {margin-block:.45rem}
+.history-panel .decision {display:flex;gap:.55rem;flex-wrap:wrap}
+.history-panel .decision button {min-width:44px}
+.history-panel [data-pending] {color:var(--gold);margin-block:.7rem}
+.review-shortcut {margin-bottom:.9rem}
+.notice {overflow-wrap:anywhere}

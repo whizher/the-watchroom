@@ -1,3 +1,6 @@
+import {inspect,unchanged,commit,refresh,pauseForLock} from './history.js';
+import {historyPanel,mountHistory} from './history-panel.js';
+import {portable} from './portable.js';
 import {verifyCatalog,verifyReaders} from './catalog-guard.js';
 import {statistics, settingsPage, listDescription} from './secondary-pages.js';
 import {listRow, rowBody, describeRow} from './list-rows.js';
@@ -5,10 +8,10 @@ import {seasonBlock, dialog, nextInRow, nextEpisodeLabel, episodeLabel, episodeS
 import {escapeHTML as e, frame, pageFromHash, icon, routeSummary, nextSection, listTools} from './layout.js';
 import {countLabel, displayName, emptyFilters, baseRows, filterRows, blockingFilters, recommendedRowId, titleRow} from './watchlist.js';
 import {mountReviews} from './backup-review.js';
-import {openCheckedStorage as openStorage, editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
+import {editWatch, undoWatch, withWriteLock, StaleWriteError} from './transactions.js';
 import {preferredRoute, recommend, routesFor, visibleFavorites, moveFavorite} from './viewing.js';
 import {BY_ID, episodeUnits, ARCHIVED_EPISODE} from './library-catalog.js';
-import {STORAGE_KEY, statusOf, titleStats, titleStatus, statsFor, formatStatus, backupJSON} from './model.js';
+import {STORAGE_KEY, statusOf, titleStats, titleStatus, statsFor, formatStatus} from './model.js';
 
 const app=document.getElementById('app');
 const SPOILER_NOTES={
@@ -16,8 +19,8 @@ const SPOILER_NOTES={
  'avengers-endgame':'Tony Stark sacrifices himself to defeat Thanos.',
  'spider-man-no-way-home':'The world forgets Peter Parker after Doctor Strange’s final spell.'
 };
-if(app.dataset.catalog!=='tier-a') {
- app.textContent='The page and catalog do not match. Keep your browser data and reload.';
+if(typeof checkPackage!=='function' || app.dataset.catalog!=='tier-a') {
+ app.textContent='Open a complete, verified Watchroom build. Keep this browser’s data.';
  throw Error('Incompatible page.');
 }
 try{
@@ -27,19 +30,46 @@ try{
  app.textContent='Incompatible catalog or backup reader. Keep this browser’s data and reload before editing.';
  throw error;
 }
-const recovery=new URLSearchParams(location.search).get('recovery')==='1';
-const storage=openStorage(()=>window.localStorage);
-let lockManager;
-try { if (typeof navigator.locks?.request==='function') lockManager=navigator.locks; } catch { /* The browser can restrict access to its lock manager. */ }
-const storageProblem=storage.problem || (recovery?'Recovery mode. Saving is paused. Export a complete backup here, then verify it before leaving this address.':'') || (!lockManager?'Read-only mode. This browser cannot lock edits across tabs. You can browse and export history. To save changes, open Watchroom over HTTPS in a browser with Web Locks support.':'');
-let state=storage.state;
-let undoTransaction=null;
-let lastWatchFeedback='';
-let externalNotice='';
-function persist(next) {
- if(storageProblem)throw Error(storageProblem);
- if(externalNotice)throw new StaleWriteError(externalNotice);
- storage.write(next);state=next;
+const recovery=document.documentElement.dataset.mode==='recovery'||new URLSearchParams(location.search).get('recovery')==='1';
+let storage=await inspect(),channel,lockManager;
+try{lockManager=navigator.locks;}catch{/* read-only */}
+try{channel=new BroadcastChannel('watchroom-history-revision');}catch{/* always reread */}
+function reason(v){
+ if(v.problem)return v.problem+(v.backups.active?' Showing verified expanded history.':v.backups.legacy?' Showing the earlier copy only.':' No verified history to display. Counts are placeholders.');
+ if(recovery&&!v.db)return v.backups.legacy?'Recovery mode. Only the earlier copy is available. Keep any complete expanded backup.':'No saved history found here. Keep existing backups and check the original browser and address.';
+ return v.blocked||(recovery?'Recovery mode. Saving is paused. Keep this browser’s data and check your downloads.':
+  v.mode==='promote'?'Catalog update available. Review in Settings before saving.':v.mode==='copy'?'Earlier history found. Review in Settings before saving.':
+  v.mode==='review'?'An earlier version changed this history. Review both copies in Settings before saving.':'');
+}
+let storageProblem=reason(storage),state=storage.state;
+let sawExpanded=!!storage.db;
+let undoTransaction=null,lastWatchFeedback='';
+function install(view){
+ sawExpanded=sawExpanded||!!view.db;
+ storage=view;state=view.state;storageProblem=reason(view);
+ if(sawExpanded&&!view.db&&!view.problem){
+  storageProblem='Expanded history disappeared. Reopen and check your complete backup before saving.';
+  storage={...view,blocked:storageProblem};
+ }
+ undoTransaction=null;lastWatchFeedback='';
+}
+function revision(){return storage.db?.head.seal;}
+async function persist(next,kind='edit',live=()=>true,operation){
+ if(recovery||storage.problem||storage.blocked)throw new StaleWriteError(storageProblem);
+ const before=storage;
+ const latest=await commit(before,next,kind,()=>storage===before&&live(),operation);
+ install(latest);
+ try{channel?.postMessage(latest.db.head.revision);}catch{/* hint only */}
+ if(storageProblem){
+  uiGeneration++;render();
+  throw new StaleWriteError('Expanded save committed. Review the other history before editing again.');
+ }
+}
+async function snapshot(){
+ const before=storage;
+ await refresh(before);
+ if(before!==storage || before.problem)throw new StaleWriteError('Recheck this history before continuing.');
+ return state;
 }
 let focusReturn=null;
 let uiGeneration=0;
@@ -177,7 +207,7 @@ function refreshMyListSummary() {
 }
 
 function shell(content) {
- return frame(ui.view,content,{modal:ui.selected?detailsDialog():'',spoilers:state.settings.spoilers,problem:storageProblem||externalNotice});
+ return frame(ui.view,content,{modal:ui.selected?detailsDialog():'',spoilers:state.settings.spoilers,problem:storageProblem});
 }
 
 function detailsDialog() {
@@ -217,11 +247,11 @@ function restoreControl(position) {
  app.querySelectorAll(position.selector)[position.index]?.focus({preventScroll:true});
 }
 function applyAccess(root) {
- if(!storageProblem && !externalNotice)return;
+ if(!storageProblem)return;
  const selectors=[...savingClicks].map(name=>'[data-action="'+name+'"]');
  selectors.push('[data-action="import"]','[data-action="unit-status"]','[data-setting]');
  if(ui.view==='settings')selectors.push('[data-action="preferred-route"]');
- if(storage.problem||externalNotice)selectors.push('[data-action="export"]');
+ if(storage.problem||(recovery&&!storage.db&&!storage.backups.legacy))selectors.push('[data-action="export"]');
  root.querySelectorAll(selectors.join(',')).forEach(n=>{n.disabled=true;});
 }
 function applyTheme(theme) {
@@ -235,13 +265,18 @@ function render() {
  document.body.style.overflow = ui.selected ? 'hidden' : '';
  const openDetails=[...app.querySelectorAll('details[data-disclosure][open]')].map(el=>el.dataset.disclosure);
  const content = ({watchlist,'my-list':listPage,stats:()=>statistics(state,selectedRoute()),settings:()=>settingsPage(state,routesFor(state),preferredRoute(state),!motionAllowed.matches)})[ui.view]();
- app.innerHTML = shell(content);
+ const message=storageProblem && ui.view!=='settings'?'<button class="button secondary review-shortcut" data-action="nav" data-value="settings">Review history</button>':'';
+ app.innerHTML = shell(message+content);
+ if(ui.view==='settings'){
+  app.querySelector('h1').insertAdjacentHTML('afterend',historyPanel(storage,recovery));
+  mountHistory(app,storage,{save:confirmHistory,exportSnapshot,toast});
+ }
  updateJumpNotice();
  for(const name of openDetails){const el=app.querySelector('details[data-disclosure="'+CSS.escape(name)+'"]');if(el)el.open=true;}
  applyAccess(app);
  if(ui.view==='settings')mountReviews(app,{
-  snapshot:()=>{if(externalNotice)throw new StaleWriteError(externalNotice);return storage.snapshot();},
-  queueWrite,commit:commitRestore,download:downloadBackup,toast,readOnly:!!(storageProblem||externalNotice)
+  snapshot,queueWrite,commit:commitRestore,download:downloadBackup,toast,
+  copyRequired:storage.mode==='copy',readOnly:!!(recovery||storage.problem||storage.blocked||['review','promote'].includes(storage.mode))
  });
  restoreControl(focus);
 }
@@ -366,14 +401,14 @@ function undoButton() {return undoMarkup(!!undoTransaction);}
 function syncUndo() {
  for (const control of app.querySelectorAll('[data-action="undo"]')) control.setAttribute('aria-disabled',String(!undoTransaction));
 }
-function update(fn,message) {
+async function update(fn,message) {
  try {
-  persist(fn(state));
+  await persist(fn(state));
   if (ui.selected) refreshDialog(); else render();
   if (message) toast(message);
  } catch(err) {
   if (ui.selected) refreshDialog(); else render();
-  toast(err.message);
+  checkLater=true;toast(err.message);
  }
 }
 function presentWatch(ids,message) {
@@ -387,54 +422,56 @@ function presentWatch(ids,message) {
  }
  syncUndo();
 }
-function changeWatch(ids,status,message) {
+async function changeWatch(ids,status,message) {
  try {
   const change=editWatch(state,ids,status);
   if (!change.undo) return;
-  persist(change.next);
-  undoTransaction=change.undo;
+  await persist(change.next);
+  undoTransaction={...change.undo,revision:revision()};
   presentWatch(ids,message);
  } catch(err) {
-  if (err instanceof StaleWriteError) undoTransaction=null;
+  if (err instanceof StaleWriteError){undoTransaction=null;checkLater=true;}
   if (ui.selected) refreshDialog(); else render();
   syncUndo();toast(err.message);
  }
 }
-function undoLast() {
+async function undoLast() {
  if (!undoTransaction) return;
  try {
+  if(undoTransaction.revision!==revision())throw new StaleWriteError('Undo is stale.');
   const ids=undoTransaction.records.map(r=>r.id);
   const next=undoWatch(state,undoTransaction);
-  persist(next);
+  await persist(next);
   undoTransaction=null;
   presentWatch(ids,'Last watch edit undone.');
  } catch(err) {
-  if (err instanceof StaleWriteError) undoTransaction=null;
+  if (err instanceof StaleWriteError){undoTransaction=null;checkLater=true;}
   syncUndo();toast(err.message);
  }
 }
-window.addEventListener('storage',event=>{
- if (event.key!==STORAGE_KEY && event.key!==null) return;
- const hadUndo=!!undoTransaction,top=app.querySelector('.dialog')?.scrollTop;
- const latest=openStorage(()=>window.localStorage);
- // Refresh the display only. Edits and exports keep the original revision guard until reload.
- if(!latest.problem)state=latest.state;
- externalNotice=latest.problem||'Saved history changed in another tab. Reload before editing or exporting.';
- if(hadUndo)externalNotice+=' Undo is no longer available.';
- undoTransaction=null;lastWatchFeedback='';uiGeneration++;
- render();
- if(ui.selected){
-  app.querySelector('.dialog').scrollTop=top||0;
-  announce(externalNotice);
- }
-});
-function setTheme(theme) {
+let checkLater=false;
+async function checkExternal(){
+ if(pendingWrites){checkLater=true;return;}
+ const prior=storage;
+ const latest=await inspect();
+ if(pendingWrites){checkLater=true;return;}
+ if(storage!==prior||unchanged(prior,latest))return;
+ const top=app.querySelector('.dialog')?.scrollTop;
+ install(latest);uiGeneration++;render();
+ if(ui.selected)app.querySelector('.dialog').scrollTop=top||0;
+ announce(storageProblem||'History refreshed. Review again before saving.');
+}
+window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key===null)checkExternal();});
+for(const name of ['focus','pageshow'])window.addEventListener(name,checkExternal);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExternal();});
+if(channel)channel.onmessage=checkExternal;
+async function setTheme(theme) {
  try {
-  persist({...state,settings:{...state.settings,theme}});
-  applyTheme(theme);
+  await persist({...state,settings:{...state.settings,theme}});
+  syncUndo();applyTheme(theme);
   const checkbox = app.querySelector('[data-setting="light"]');
   if (checkbox) checkbox.checked = theme==='light';
- } catch(err) { render(); toast(err.message); }
+ } catch(err) { checkLater=true;render(); toast(err.message); }
 }
 function nav(view,push=true) {
  uiGeneration++;
@@ -507,33 +544,53 @@ function toggleEditors() {
   current.scrollTop+=toggle.getBoundingClientRect().top-before;
  }
 }
-function downloadBackup(data,filename) {
- const url=URL.createObjectURL(new Blob([backupJSON(data)],{type:'application/json'}));
+function downloadBackup(data,filename,target='current') {
+ const url=URL.createObjectURL(new Blob([portable(data,target)],{type:'application/json'}));
  const link=document.createElement('a');
  link.href=url;link.download=filename;document.body.append(link);
  try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
-function exportData() {
- try {
-  if(externalNotice)throw new StaleWriteError(externalNotice);
-  downloadBackup(storage.snapshot(),'watchroom-complete-'+new Date().toISOString().slice(0,10)+'.json');
-  toast('Complete backup generated. Check Downloads and keep this file.');
- } catch(error) {toast(error.message);}
+async function exportSnapshot(which){
+ try{
+  const before=storage;
+  await refresh(before);
+  if(before!==storage)throw new StaleWriteError('Review the latest copy.');
+  const data=which?before.backups[which]:before.state;
+  if(!data||(!which&&(before.problem||(recovery&&!before.db&&!before.backups.legacy))))throw Error('No verified history available.');
+  downloadBackup(data,'watchroom-'+(which||'complete')+'-'+new Date().toISOString().slice(0,10)+'.json');
+  toast('Download requested. Check Downloads and verify the file before relying on it.');
+ }catch(err){toast(err.message);checkExternal();}
 }
-function commitRestore(next,mode){
+function confirmHistory(next,kind,live,proof){
+ const before=storage,operation=crypto.randomUUID();
+ return queueWrite(async()=>{
+  if(before!==storage||!live())return;
+  if(proof&&!await proof())throw Error('Starting files changed. Review again.');
+  await persist(next,kind,live,operation);
+  uiGeneration++;render();
+  app.querySelector('h1')?.focus();
+  toast(kind==='promote'?'Catalog updated.':kind==='copy'?'History copied. The earlier version keeps its own history.':'Review saved. The earlier copy is unchanged.');
+ }).catch(e=>{toast(e.message);checkExternal();});
+}
+async function commitRestore(next,mode,live){
  const hadUndo=!!undoTransaction;
- persist(next);
- undoTransaction=null;lastWatchFeedback='';uiGeneration++;
- render();
+ await persist(next,mode,live);
+ uiGeneration++;render();
  app.querySelector('[data-review="import"]')?.focus();
  toast((mode==='merge'?'Backup merged.':'Backup restored.')+(hadUndo?' Previous Undo cleared.':''));
 }
-
 let pendingWrites=0;
 function queueWrite(operation) {
  pendingWrites++;app.setAttribute('aria-busy','true');
- return withWriteLock(lockManager,operation).finally(()=>{
-  if (!--pendingWrites) app.removeAttribute('aria-busy');
+ let acquired=false;
+ return withWriteLock(lockManager,()=>{acquired=true;return operation();}).catch(error=>{
+  if(!acquired){pauseForLock();checkLater=true;}
+  throw error;
+ }).finally(()=>{
+  if (!--pendingWrites){
+   app.removeAttribute('aria-busy');
+   if(checkLater){checkLater=false;checkExternal();}
+  }
  });
 }
 function guardedControl(control,operation) {
@@ -541,7 +598,7 @@ function guardedControl(control,operation) {
  return queueWrite(()=>{
   if(generation!==uiGeneration)return;
   const live=app.contains(control)?control:position && app.querySelectorAll(position.selector)[position.index];
-  if(live && !live.disabled && !live.closest('[inert]') && live.getAttribute('aria-disabled')!=='true')operation(live);
+  if(live && !live.disabled && !live.closest('[inert]') && live.getAttribute('aria-disabled')!=='true')return operation(live);
  }).catch(err=>toast(err.message));
 }
 function watchIntent(action,id,control) {
@@ -564,20 +621,20 @@ document.addEventListener('click',evt=>{
  if(action==='season-unknown' && !window.confirm('Reset season '+target.dataset.season+' to Unknown? This changes every recorded episode in this season.'))return;
  if (savingClicks.has(action)) {
   const intent=watchIntent(action,id,target), undoAtClick=undoTransaction, wasFavorite=state.favorites.includes(id);
-  return guardedControl(target,live=>{
+  return guardedControl(target,async live=>{
    if(intent){
-    if(intent.id)changeWatch([intent.id],intent.status);
+    if(intent.id)await changeWatch([intent.id],intent.status);
     if(intent.hero)(app.querySelector('[data-action="watch-next"]')||app.querySelector('#next-heading'))?.focus({preventScroll:true});
     return;
    }
    if(action==='undo'&&undoAtClick!==undoTransaction)return;
    if(action==='favorite'&&state.favorites.includes(id)!==wasFavorite)return;
-   handleClick(action,id,value,live);
+   return handleClick(action,id,value,live);
   });
  }
  handleClick(action,id,value,target);
 });
-function handleClick(action,id,value,target) {
+async function handleClick(action,id,value,target) {
  if(action==='skip'){app.querySelector('main')?.focus();return;}
  if(action==='nav')return nav(value);
  if(action==='show-watched'||action==='all-collections'){
@@ -606,12 +663,12 @@ function handleClick(action,id,value,target) {
  if(action==='close'||action==='close-backdrop')return closeDialog();
  if(action==='move-up'||action==='move-down'){
   const next=moveFavorite(state,id,action==='move-up'?-1:1,ui.hideWatched);
-  if(next!==state)update(()=>next,displayName(BY_ID.get(id))+' moved '+(action==='move-up'?'up.':'down.'));
+  if(next!==state)await update(()=>next,displayName(BY_ID.get(id))+' moved '+(action==='move-up'?'up.':'down.'));
   return;
  }
  if(action==='remove-favorite'){
   const visible=visibleFavorites(state,ui.hideWatched),index=visible.indexOf(id);
-  update(s=>({...s,favorites:s.favorites.filter(key=>key!==id)}),'Removed from My List.');
+  await update(s=>({...s,favorites:s.favorites.filter(key=>key!==id)}),'Removed from My List.');
   const controls=app.querySelectorAll('[data-action="remove-favorite"]');
   (controls[Math.min(index,controls.length-1)]||app.querySelector('[data-action="hide-watched"]'))?.focus({preventScroll:true});
   return;
@@ -619,14 +676,14 @@ function handleClick(action,id,value,target) {
  if(action==='favorite'){
   const row=target.closest('.watch-row');
   const index=row?[...row.parentNode.children].indexOf(row):-1;
-  update(s=>({...s,favorites:s.favorites.includes(id)?s.favorites.filter(x=>x!==id):[...s.favorites,id]}),state.favorites.includes(id)?'Removed from My List.':'Added to My List.');
+  await update(s=>({...s,favorites:s.favorites.includes(id)?s.favorites.filter(x=>x!==id):[...s.favorites,id]}),state.favorites.includes(id)?'Removed from My List.':'Added to My List.');
   if(index>=0 && !app.contains(document.activeElement)){
    const rows=app.querySelectorAll('.watch-row');(rows[Math.min(index,rows.length-1)]?.querySelector('.row-save')||app.querySelector('#library-search'))?.focus({preventScroll:true});
   }
   return;
  }
  if(action==='dismiss-guide'){
-  update(s=>({...s,settings:{...s.settings,onboardingDismissed:true}}),'Getting-started guide dismissed.');
+  await update(s=>({...s,settings:{...s.settings,onboardingDismissed:true}}),'Getting-started guide dismissed.');
   app.querySelector('#library-search')?.focus({preventScroll:true});return;
  }
  if(action==='undo')return undoLast();
@@ -635,7 +692,7 @@ function handleClick(action,id,value,target) {
   return changeWatch(episodeUnits(BY_ID.get(id),season),reset?'unknown':'watched',BY_ID.get(id).title+' · Season '+season+(reset?' reset to Unknown.':' marked watched.'));
  }
  if(action==='detail-toggle')return toggleEditors();
- if(action==='export')return exportData();
+ if(action==='export')return exportSnapshot();
 }
 document.addEventListener('change',evt=>{
  const control=evt.target;

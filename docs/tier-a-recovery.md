@@ -1,4 +1,6 @@
-# Tier A recovery and release gate
+# Historical Tier A recovery and release gate
+
+**Archived procedure for the C4 reference only.** For this branch use [Isolated history](isolated-history.md). The old client can lose hidden favorites through Replace. Never use the previous shared-key recovery rehearsal on a visitor’s data.
 
 **Hold publication.** Reverting to unchanged v0.2.1 is unsafe once an address may contain new favorites or progress. The scalar schema version alone cannot tell the two catalogs apart. This document describes offline rehearsals and a proposed release procedure. Deployment, migration and rollback need separate approval.
 

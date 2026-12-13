@@ -1,3 +1,4 @@
+import {parseInput,portable} from './portable.js';
 import {BY_ID} from './library-catalog.js';
 import {formatStatus} from './model.js';
 import {escapeHTML as e} from './layout.js';
@@ -6,16 +7,16 @@ import {compatibleCopy,matchesDestination,restorePlan} from './compatibility.js'
 
 const labels={v021:'v0.2.1',v013:'v0.1.3',merge:'Merge',replace:'Replace'};
 const pref={theme:'Theme',spoilers:'Spoilers visible',preferredRoute:'Preferred route',onboardingDismissed:'Welcome dismissed'};
-const name=id=>{
+export const name=id=>{
  const [title,season,episode]=id.split(':');
  const t=BY_ID.get(title);
  const label=t.title==='Agent Carter'?displayName(t):t.title+' ('+t.year+')';
  return label+(season?' · '+season.toUpperCase()+' '+episode.toUpperCase():'');
 };
-const setting=key=>Object.hasOwn(pref,key)?pref[key]:key;
-const describe=r=>r?formatStatus(r.status)+(r.updatedAt?' · '+r.updatedAt:'')+(Object.hasOwn(r,'source')?' · Source '+r.source:''):'Unknown';
+export const setting=key=>Object.hasOwn(pref,key)?pref[key]:key;
+export const describe=r=>r?formatStatus(r.status)+(r.updatedAt?' · '+r.updatedAt:'')+(Object.hasOwn(r,'source')?' · Source '+r.source:''):'Unknown';
 const list=values=>'<ul>'+values.map(s=>'<li>'+e(s)+'</li>').join('')+'</ul>';
-const group=(label,items)=>items.length?'<details><summary>'+e(label)+' ('+items.length+')</summary>'+list(items)+'</details>':'';
+export const group=(label,items)=>items.length?'<details><summary>'+e(label)+' ('+items.length+')</summary>'+list(items)+'</details>':'';
 const prompt=(id,title,explanation,choices,submit)=>`
  <details data-disclosure="${id}" class="file-review" id="${id}-tools">
   <summary>${title}</summary><p>${explanation}</p>
@@ -63,19 +64,19 @@ function restore(plan,current,method){
  <p>Preferences · ${settings.length} changed.</p>
  ${list(settings.map(k=>setting(k)+' · '+(current.settings[k]??'Default')+' → '+(next.settings[k]??'Default')))}
  <button class="button secondary" data-action="export">Back up current history</button>
- ${needsBackup?'<p>This removes newer catalog data. Save the current complete backup above and select it to verify recovery before replacing.</p><label>Current complete backup<input type="file" id="proof-file" class="file-input" accept=".json,application/json"></label>':''}
+ ${needsBackup?'<p>This action can replace existing data. Save the current complete backup above and select it to verify recovery before replacing.</p><label>Current complete backup<input type="file" id="proof-file" class="file-input" accept=".json,application/json"></label>':''}
  <button class="button primary" data-confirm>${replace?'Replace local history':'Merge into local history'}</button>`;
 }
-async function read(file) {
+export async function read(file,complete=false) {
  if(!file)throw Error('Select a JSON file first.');
  if(file.size>2*1024*1024)throw Error('Backup exceeds the 2 MB safety limit.');
- const text=await file.text();
- try{return {text,data:JSON.parse(text)};}catch{throw Error('Malformed JSON. Choose an intact Watchroom backup file.');}
+ const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+ return {text,data:parseInput(text,complete)};
 }
 
 // Each review belongs to the current controls, chosen File, operation and storage snapshot.
 // A rerender, cancel or re-selection revokes even a pending async review.
-export function mountReviews(root,{snapshot,queueWrite,commit,download,toast,readOnly}){
+export function mountReviews(root,{snapshot,queueWrite,commit,download,toast,copyRequired,readOnly}){
  for(const tools of root.querySelectorAll('.file-review')){
   const output=tools.querySelector('.review-output'),input=tools.querySelector('input'),method=tools.querySelector('select');
   const button=tools.querySelector('[data-review]'),copy=button.dataset.review==='copy';
@@ -92,10 +93,14 @@ export function mountReviews(root,{snapshot,queueWrite,commit,download,toast,rea
    const valid=()=>tools.isConnected&&tools.open&&n===generation&&file===input.files[0]&&choice===method.value;
    try{
     if(!choice)throw Error(copy?'Choose a target version.':'Choose Merge or Replace.');
-    const before=copy?null:snapshot();
-    const {text,data}=await read(file);
+    if(!copy&&copyRequired&&choice!=='replace')throw Error('Copy earlier history first, or choose Replace with a verified complete file.');
+    const before=copy?null:await snapshot();
+    const {text,data}=await read(file,copy||copyRequired);
     if(!valid())return;
     const plan=copy?compatibleCopy(data,choice):restorePlan(before,data,choice);
+    if(!copy && choice==='replace' && (copyRequired||plan.changed.length||plan.removed.length||plan.favorites.removed.length||
+      (plan.favorites.changed&&before.favorites.length)||plan.settings.length&&(Object.keys(before.progress).length||before.settings.theme!=='dark'||before.settings.spoilers||'preferredRoute' in before.settings||'onboardingDismissed' in before.settings)))plan.needsBackup=true;
+    portable(copy?plan.backup:plan.next,copy?choice:'current');
     output.innerHTML=(copy?projection(plan,data,choice):restore(plan,before,choice))+
      '<button class="button secondary" data-cancel>Cancel</button>';
     output.hidden=false;
@@ -108,23 +113,25 @@ export function mountReviews(root,{snapshot,queueWrite,commit,download,toast,rea
      confirm.disabled=true;
      try{
       if(copy){
-       download(plan.backup,file.name.replace(/\.json$/i,'')+'-'+choice+'-copy.json');
-       cancel();button.focus();toast('Separate copy generated. Check Downloads and keep your complete file.');
+       const fileCheck=await read(file,true);
+       if(!valid()||fileCheck.text!==text)throw Error('File changed. Review again.');
+       download(plan.backup,file.name.replace(/\.json$/i,'')+'-'+choice+'-copy.json',choice);
+       cancel();button.focus();toast('Copy download requested. Check Downloads and keep your complete file.');
        return;
       }
       const proof=output.querySelector('#proof-file');
       const selected=proof?.files[0];
       if(plan.needsBackup&&!selected)throw Error('Select the current complete backup before replacing.');
-      const confirmation=selected?await read(selected):null;
+      const confirmation=selected?await read(selected,true):null;
       if(!valid()||selected!==proof?.files[0])return;
       if(plan.needsBackup&&!matchesDestination(before,confirmation.data))throw Error('This file does not match current history. Export the destination and select it again.');
       await queueWrite(async()=>{
        if(!valid())return;
-       const reread=await read(file);
-       const verified=selected?await read(selected):null;
+       const reread=await read(file,copyRequired);
+       const verified=selected?await read(selected,true):null;
        if(!valid()||selected!==proof?.files[0])return;
-       if(reread.text!==text||verified?.text!==confirmation?.text||snapshot()!==before)throw Error('History or file changed. Review again.');
-       commit(plan.next,choice);
+       if(reread.text!==text||verified?.text!==confirmation?.text||(await snapshot())!==before)throw Error('History or file changed. Review again.');
+       await commit(plan.next,choice,()=>valid()&&selected===proof?.files[0]);
       });
      }catch(error){if(valid())toast(error.message);}
      finally{if(valid())confirm.disabled=false;}

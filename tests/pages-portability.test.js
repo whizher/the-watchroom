@@ -20,7 +20,7 @@ test('the complete static artifact contains only the reviewed application bytes'
 });
 test('entry assets, stylesheets and every JavaScript import resolve within a project subdirectory',async()=>{
   const origin='https://example.invalid',base=new URL(projectPath,origin);
-  const html=await readFile(join(root,'index.html'),'utf8');
+  const html=await readFile(join(root,'dist','index.html'),'utf8');
   const roots=[...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(match=>match[1]);
   const visited=new Set(['index.html']);
   async function follow(parent,ref){
@@ -30,7 +30,7 @@ test('entry assets, stylesheets and every JavaScript import resolve within a pro
     assert.ok(files.includes(name),name);
     if(visited.has(name))return;
     visited.add(name);
-    const text=await readFile(join(root,name),'utf8');
+    const text=await readFile(join(root,'dist',name),'utf8');
     const references=name.endsWith('.js')?[...text.matchAll(/^\s*(?:import|export)\s+(?:[^'"\n]*?\bfrom\s*)?(['"])([^'"\n]+)\1/gm), ...text.matchAll(/\bimport\s*\(\s*(['"])([^'"\n]+)\1/g)].map(x=>x[2]):
       [...text.matchAll(/url\(\s*['"]?([^)'"]+)/g)].map(x=>x[1]).filter(x=>!x.startsWith('data:'));
     for(const child of references) await follow(url,child);
@@ -43,7 +43,7 @@ test('an isolated project preview serves the correct MIME types, deep links and 
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
   const origin='http://127.0.0.1:'+server.address().port;
-  for(const [name,type] of [['','text/html'],['styles.css','text/css'],['src/app.js','text/javascript']]){
+  for(const [name,type] of [['','text/html'],[files.find(f=>f.endsWith('.css')),'text/css'],[files.find(f=>f.endsWith('.js')),'text/javascript']]){
     const response=await fetch(origin+projectPath+name);assert.equal(response.status,200);
     assert.ok(response.headers.get('content-type').startsWith(type));assert.equal(digest(Buffer.from(await response.arrayBuffer())),manifest.sha256[name||'index.html']);
   }

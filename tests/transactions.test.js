@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EMPTY,STORAGE_KEY} from '../src/model.js';
-import {editWatch, undoWatch, openStorage, withWriteLock} from '../src/transactions.js';
+import {openStorage} from './fixtures/c4-storage.js';
+import {editWatch, undoWatch, withWriteLock} from '../src/transactions.js';
 
 const clock = '2026-11-24T12:00:00Z';
 const e1='daredevil:s1:e1', e2='daredevil:s1:e2', e3='daredevil:s1:e3';

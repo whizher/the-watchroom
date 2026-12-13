@@ -1,6 +1,6 @@
 # Hosting and release procedure
 
-**Tier A remains unpublished.** [Review the recovery gate](tier-a-recovery.md) before any future approval. The procedure below requires separate authorization for each host.
+**Tier A remains unpublished.** [Review the recovery gate](isolated-history.md) before any future approval. The procedure below requires separate authorization for each host.
 
 ## Publication state
 
@@ -22,10 +22,10 @@ For a rollback from the original v0.2.1 to v0.2.0 only, retain complete JSON bac
 
 Maintain application files in the reviewed GitHub repository. Change `index.html`, `styles.css` and `src/` once per release. Treat `dist/` as build output. Source fixtures for historical versions are frozen test inputs.
 
-For a future release, update its product metadata, tests and the public-file digest list. From the reviewed source state, `sha256sum index.html styles.css src/*.js src/v013/*.js src/v021/*.js` prints every current digest. Use the candidate’s previously recorded source commit for provenance, then record the final GitHub release SHA in the release record. A commit cannot embed its own final SHA. Run `npm test` and the browser checks before requesting approval.
+For a future release, update its product metadata, tests and the public-file digest list. From the reviewed source state, `sha256sum dist/* fallback/*` prints every current digest. Use the candidate’s previously recorded source commit for provenance, then record the final GitHub release SHA in the release record. A commit cannot embed its own final SHA. Run `npm test` and the browser checks before requesting approval.
 
 Use the same verified `dist/` on both hosts. The ChatGPT Sites project retains its own hosting manifest and project identity in its private checkout. Transfer the reviewed app source and identical build there, save a separate Sites version, and record its full Sites commit alongside the GitHub commit and artifact checksums. Compare publicly served files against the release manifest after each approved deployment. This keeps runtime bytes aligned even when host-specific commit IDs differ. Publish or roll back each host only within the owner’s authorization.
 
 ## Storage on shared domains
 
-The Sites address and the GitHub Pages address have different origins. On GitHub Pages, project sites under the same `https://whizher.github.io` origin share a storage namespace even when their URL paths differ. A second application using this same key at that origin would address the same saved history. The Watchroom retains its established key for compatibility. [Browser local-storage behavior](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) · [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+The Sites address and the GitHub Pages address have different origins. On GitHub Pages, project sites under the same `https://whizher.github.io` origin share a storage namespace even when their URL paths differ. A second application using this same key at that origin would address the same saved history. This candidate reads the legacy key only. Both the legacy key and the expanded IndexedDB database are shared between paths on a single origin. [Browser local-storage behavior](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) · [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
