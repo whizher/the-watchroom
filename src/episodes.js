@@ -2,7 +2,7 @@ import {episodeUnits,ARCHIVED_EPISODE} from './library-catalog.js';
 import {formatStatus,statusOf,statsFor,titleStatus,titleStats} from './model.js';
 import {recommend} from './viewing.js';
 import {escapeHTML as e,opts,icon,unitName} from './layout.js';
-import {kinds,continuityLabels,countLabel} from './watchlist.js';
+import {kinds,continuityLabels,countLabel,displayName} from './watchlist.js';
 
 const statuses=['unknown','not-started','watching','paused','watched'];
 export const episodeSymbol=status=>({unknown:'?','not-started':'–',watching:'◷',paused:'Ⅱ',watched:'✓'})[status];
@@ -52,13 +52,13 @@ export function dialog(state,title,{advanced,undo,plot}) {
  <p class="micro" data-series-summary>${seriesSummary(stats)}</p>${archived}
  <button class="text-button" data-action="detail-toggle" aria-expanded="${advanced}">${advanced?'Hide detailed episode statuses':'Edit individual episode statuses'}</button>
  ${title.seasons.map(season=>seasonBlock(state,title,season,{advanced})).join('')}`;
- else editor=`<label class="setting-row"><strong>Viewing status</strong>${statusSelect(title.id,statusOf(state,title.id),'Movie or special watch status')}</label>`;
+ else editor=`<label class="setting-row"><strong>Viewing status</strong>${statusSelect(title.id,statusOf(state,title.id),displayName(title)+' viewing status')}</label>`;
  return `<div class="overlay" data-action="close-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
- <div class="dialog-head"><div><p class="eyebrow">${e(kinds[title.kind])} · ${e(continuityLabels[title.continuity])}</p><h2 id="detail-title">${e(title.title)}</h2>
- <p class="micro">${series?countLabel(title.seasons.length,'season'):title.runtime?title.runtime+' min':'Release planned'} · US ${title.upcoming?'scheduled release':'release'} ${release}</p></div>
+ <div class="dialog-head"><div><p class="eyebrow">${e(kinds[title.kind])} · ${e(continuityLabels[title.continuity])}</p><h2 id="detail-title">${e(displayName(title))}</h2>
+ <p class="micro">${series?countLabel(title.seasons.length,'season'):title.kind==='short'?'Marvel One-Shot':title.runtime?title.runtime+' min':'Release planned'} · US ${title.upcoming?'scheduled release':'release'} ${release}</p></div>
  <div class="dialog-tools">${undoButton(undo)}<button class="icon-button" data-action="close" aria-label="Close detail panel">×</button></div></div>
  <div class="dialog-content"><div class="visually-hidden" data-episode-announcement role="status" aria-atomic="true"></div>
  <div class="route-meta"><span class="chip">${title.optional?'Optional viewing':'Core / connected'}</span><span class="chip ${rating(status)}">${title.upcoming?'Upcoming':formatStatus(status)}</span></div>
- <button class="text-button" data-action="favorite" data-id="${title.id}">${icon('bookmark')}${saved?'Remove from My List':'Add to My List'}</button>
+ <button class="text-button" aria-label="${saved?'Remove':'Add'} ${e(displayName(title))} ${saved?'from':'to'} My List" data-action="favorite" data-id="${title.id}">${icon('bookmark')}${saved?'Remove from My List':'Add to My List'}</button>
  ${editor}${plot?`<div class="notice"><strong>Plot notes ${state.settings.spoilers?'':'locked'}</strong><p>${state.settings.spoilers?e(plot):'Spoilers are hidden. You can change spoiler protection in Settings.'}</p></div>`:''}</div></section></div>`;
 }

@@ -1,7 +1,7 @@
 import {BY_ID} from './library-catalog.js';
 import {formatStatus} from './model.js';
 import {recommend,routeUnits,scopeStats} from './viewing.js';
-import {continuityLabels} from './watchlist.js';
+import {continuityLabels,displayName} from './watchlist.js';
 
 export function escapeHTML(value) {
  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,7 +52,7 @@ const reasons={
 };
 const emptyLabels={empty:'My List is empty',upcoming:'Awaiting release',complete:'Route complete',paused:'Viewing is paused'};
 export function unitName(unit) {
- return BY_ID.get(unit.titleId).title+(unit.season?' · S'+unit.season+' E'+unit.id.split(':e').at(-1):'');
+ return displayName(BY_ID.get(unit.titleId))+(unit.season?' · S'+unit.season+' E'+unit.id.split(':e').at(-1):'');
 }
 export function nextSection(state,route,selection=recommend(state,route)) {
  const {kind,unit,earlier}=selection;
@@ -67,7 +67,7 @@ export function nextSection(state,route,selection=recommend(state,route)) {
  <div class="next-actions">${unit?`<button class="button primary" data-action="watch-next" data-id="${unit.id}" aria-label="Mark ${e(name)} watched">${icon('check')}Mark watched</button>
  <button class="button secondary" data-action="open-unit" data-id="${unit.titleId}" data-unit="${unit.id}" aria-label="Open ${e(name)} details">Details</button>
  <button class="jump" data-action="jump" data-id="${unit.titleId}" data-unit="${unit.id}" data-row="${unit.stepId}">Jump to entry</button>`:kind==='empty'?'<button class="button secondary" data-action="catalog">Browse full catalog</button>':''}</div>
- ${unit?'<div class="jump-notice" data-jump-notice hidden><span>This entry is hidden by your search or filters.</span> <button class="plain-link" data-action="reveal-entry">Clear filters hiding this entry</button></div>':''}</section>`;
+ ${unit?'<div class="jump-notice" data-jump-notice hidden><span data-blockers>This entry is hidden by your search or filters.</span> <button class="plain-link" data-action="reveal-entry">Clear filters hiding this entry</button></div>':''}</section>`;
 }
 export function listTools(routes,route,ui,readOnly) {
  const f=ui.filters;
@@ -80,10 +80,12 @@ export function listTools(routes,route,ui,readOnly) {
  <label class="switch"><input type="checkbox" data-action="watch-hide" ${f.hide?'checked':''}> Hide watched</label>
  <button class="filter-button" data-action="filters" aria-expanded="${ui.filtersOpen}" aria-controls="more-filters">${icon('filters')}Filters${secondary?' ('+secondary+')':''}</button></div>
  <div class="secondary-filters" id="more-filters" ${ui.filtersOpen?'':'hidden'}>
- ${select('scope','Importance',[['all','All titles'],['core','Essential / core'],['optional','Optional']])}
- ${select('kind','Content type',[['all','All formats'],['movie','Movies'],['series','Series'],['special','Specials']])}
+ ${select('scope','Importance',[['all','All titles'],['core','Essential'],['optional','Optional']])}
+ ${select('kind','Content type',[['all','All formats'],['movie','Movies'],['series','Series'],['special','Specials'],['short','Shorts']])}
  ${select('continuity','Continuity',[['all','All continuities'],...Object.entries(continuityLabels)])}
  ${select('watch','Viewing status',[['all','All statuses'],['unknown','Unknown'],['not-started','Not started'],['watching','In progress'],['paused','Paused'],['watched','Watched'],['upcoming','Upcoming']])}
  ${select('sort','Sort by',[['order',ui.catalog?'Catalog order':'Route order'],['release','Oldest release'],['latest','Newest release'],['title','Title A–Z'],['progress','Most progress']])}
- <button class="plain-link" data-action="clear-filters">Clear filters</button></div></section>`;
+ <button class="plain-link" data-action="clear-filters">Clear filters</button></div>
+ ${ui.catalog?'<div class="collection">'+select('collection','Collection',[['all','All collections'],['one-shots','Marvel One-Shots']])+'</div>':''}
+ </section>`;
 }

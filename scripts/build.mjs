@@ -1,28 +1,19 @@
-import {copyFile, mkdir, readFile, readdir, rm} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
-import {dirname, join} from 'node:path';
-
-const root = fileURLToPath(new URL('../', import.meta.url));
-const dist = join(root, 'dist');
-const manifest = JSON.parse(await readFile(join(root, 'release-manifest.json'), 'utf8'));
-const modules = await readdir(join(root, 'src'), {withFileTypes:true});
-if (modules.some(entry => !entry.isFile() || !/^[a-z0-9-]+\.js$/.test(entry.name))) {
-  throw Error('Unexpected source entry. Review the public file list.');
+import {readFile,rm,mkdir,writeFile} from 'node:fs/promises';
+import {packageFor} from './pack.mjs';
+const root=new URL('../',import.meta.url);
+const main=await packageFor('expanded'),safe=await packageFor('recovery');
+const manifest={
+ status:'Isolated history • unpublished development candidate',
+ baseline:{githubCommit:'2a76959ae862c367dbb0583438910d8902508356',candidate:'129adb398fde20725cfcd4e26ca5c474eac5fd15',sitesVersion:7,sitesCommit:'b4662c831401ff93231f6fc41685cf047712e3f6'},
+ build:main.build,sha256:main.sha256,fallback:{build:safe.build,sha256:safe.sha256},modules:main.sources
+};
+const file=new URL('release-manifest.json',root);
+const expected=JSON.stringify(manifest,null,2)+'\n';
+if(process.argv.includes('--record'))await writeFile(file,expected);
+if(expected!==await readFile(file,'utf8'))throw Error('Unreviewed package. Compare the new files before updating the manifest.');
+for(const [dir,pack] of [['dist',main],['fallback',safe]]){
+ const d=new URL(dir+'/',root);
+ await rm(d,{recursive:true,force:true});await mkdir(d);
+ for(const [path,body] of Object.entries(pack.files))await writeFile(new URL(path,d),body);
+ console.log(dir,pack.build);
 }
-const files = ['index.html', 'styles.css', ...modules.map(entry => 'src/' + entry.name)].sort();
-if (JSON.stringify(files) !== JSON.stringify(Object.keys(manifest.sha256).sort())) {
-  throw Error('Application files and the release manifest differ.');
-}
-for (const name of files) {
-  const digest = createHash('sha256').update(await readFile(join(root, name))).digest('hex');
-  if (digest !== manifest.sha256[name]) throw Error('Release digest mismatch for ' + name);
-}
-// dist is generated from the reviewed files above. Clear obsolete artifacts from earlier builds.
-await rm(dist, {recursive:true, force:true});
-for (const name of files) {
-  const output = join(dist, name);
-  await mkdir(dirname(output), {recursive:true});
-  await copyFile(join(root, name), output);
-}
-console.log('Built ' + files.length + ' verified public files in dist/.');
